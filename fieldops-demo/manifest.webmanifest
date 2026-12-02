@@ -1,6 +1,6 @@
 {
-  "name": "BCS",
-  "short_name": "BCS",
+  "name": "BCS GRIT",
+  "short_name": "BCS GRIT",
   "description": "Pre-starts, scaffold inspections, incidents, actions and field leadership.",
   "start_url": "./",
   "scope": "./",
