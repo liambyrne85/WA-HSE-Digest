@@ -13,7 +13,7 @@ import type {
  * policies so each role sees what it would see in production. It is NOT a
  * security boundary — production access control lives in Postgres RLS.
  */
-const DB_KEY = 'fieldops-demo-db-v10';
+const DB_KEY = 'fieldops-demo-db-v11';
 const SESSION_KEY = 'fieldops-demo-session';
 
 // A tiny signature image for the seeded inspections.

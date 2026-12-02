@@ -2,7 +2,7 @@ import { clsx } from 'clsx';
 import { AlertTriangle, Ban, CheckCircle2, Clock, Hammer, LogIn, PackageX, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Badge, Button, Card, Spinner } from '../components/ui';
-import { BrandLockup, LEGAL_LINE } from '../components/layout/BrandMark';
+import { BrandLockup, ContactLine, LEGAL_LINE } from '../components/layout/BrandMark';
 import { api } from '../lib/api';
 import { DUTY_CLASS, INSPECTION_TYPE, SCAFFOLD_STATUS, SCAFFOLD_TYPE, formatDate, formatDateTime } from '../lib/labels';
 import type { PublicScaffoldResult, PublicScaffoldView, ScaffoldChecklist, ScaffoldInspection } from '../lib/types';
@@ -138,7 +138,7 @@ function Shell({ children }: { children: React.ReactNode; company?: PublicScaffo
         <span className="ml-auto text-xs font-bold uppercase tracking-[0.12em] text-steel-300">Scaff tag</span>
       </header>
       <main className="mx-auto max-w-2xl px-4 pt-4">{children}</main>
-      <footer className="mt-4 bg-steel-100 px-4 py-6 text-center text-xs text-steel-500">{LEGAL_LINE}</footer>
+      <footer className="mt-4 bg-steel-100 px-4 py-6 text-center text-xs text-steel-500"><p>{LEGAL_LINE}</p><ContactLine className="mt-1" /></footer>
     </div>
   );
 }

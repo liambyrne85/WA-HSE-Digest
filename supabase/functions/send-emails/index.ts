@@ -54,7 +54,7 @@ Deno.serve(async (req) => {
       <p style="font-family:'Archivo Black','Arial Black',Arial,sans-serif;font-size:20px;line-height:1.2;text-transform:uppercase;margin:0 0 12px">${esc(subject)}</p>
       <p style="margin:0 0 20px;white-space:pre-wrap">${esc(r.body ?? "")}</p>
       ${link ? `<p style="margin:0 0 8px"><a href="${esc(link)}" style="display:inline-block;background:${GRAPHITE};color:#FFFFFF;text-decoration:none;padding:13px 24px;border-radius:0;font-weight:bold;font-size:14px;letter-spacing:0.06em;text-transform:uppercase">Open in the app</a></p>` : ""}
-      <p style="color:${STEEL};font-size:12px;margin-top:28px;padding-top:12px;border-top:1px solid ${LINE}">Sent automatically by ${esc(company)}. Replies aren't read.<br>${LEGAL}</p></div>`;
+      <p style="color:${STEEL};font-size:12px;margin-top:28px;padding-top:12px;border-top:1px solid ${LINE}">Sent automatically by ${esc(company)}. Replies aren't read.<br>${LEGAL}<br>0429 173 637 · <a href="https://byrnecontracting.com.au" style="color:${STEEL}">byrnecontracting.com.au</a></p></div>`;
     try {
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST",

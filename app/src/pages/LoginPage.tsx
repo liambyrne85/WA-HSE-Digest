@@ -1,5 +1,5 @@
 import { KeyRound, Mail, RotateCcw, UserPlus } from 'lucide-react';
-import { BrandLockup, LEGAL_LINE } from '../components/layout/BrandMark';
+import { BrandLockup, ContactLine, LEGAL_LINE } from '../components/layout/BrandMark';
 import { useState } from 'react';
 import { Badge, Button, Field, Input } from '../components/ui';
 import { api } from '../lib/api';
@@ -53,13 +53,13 @@ export default function LoginPage() {
         <div className="relative mt-8 lg:mt-0">
           <span className="bcs-rule" aria-hidden="true" />
           <h1 className="text-4xl leading-[1.05] text-white sm:text-5xl">
-            Operations.<br />HSEQ.<br />Workforce.
+            Capability.<br />Leadership.<br />Delivery.
           </h1>
           <p className="mt-4 max-w-md text-steel-300">
-            One place for your crews, contractors, sites, safety records and plant — built for the field, from the ute to the office.
+            Scaffolders, riggers, doggers, crane operators and site leaders on WA resources and construction sites. Crews, safety records, scaffolds and plant in one app.
           </p>
         </div>
-        <p className="relative mt-8 hidden text-xs text-steel-400 lg:block">{LEGAL_LINE}</p>
+        <div className="relative mt-8 hidden text-xs text-steel-300 lg:block"><p>{LEGAL_LINE}</p><ContactLine className="mt-1" /></div>
       </div>
 
       {/* Form */}
@@ -135,7 +135,7 @@ export default function LoginPage() {
               </button>
             </div>
           )}
-          <p className="mt-6 text-center text-xs text-steel-500 lg:hidden">{LEGAL_LINE}</p>
+          <div className="mt-6 text-center text-xs text-steel-500 lg:hidden"><p>{LEGAL_LINE}</p><ContactLine className="mt-1" /></div>
         </div>
       </div>
     </div>

@@ -19,3 +19,16 @@ export function BrandLockup({ dark = true, size = 'md' }: { dark?: boolean; size
 
 /** Legal line for fine print (footer, sign-in page, public pages). */
 export const LEGAL_LINE = `© ${new Date().getFullYear()} Byrne Contracting Services Pty Ltd (BCS) · ACN 704 309 517 · Western Australia`;
+
+/** How to reach BCS: shown under the legal line on public pages and in emails. */
+export const CONTACT = { phone: '0429 173 637', tel: '+61429173637', web: 'byrnecontracting.com.au' };
+
+export function ContactLine({ className }: { className?: string }) {
+  return (
+    <p className={className}>
+      <a href={`tel:${CONTACT.tel}`} className="underline-offset-2 hover:underline">{CONTACT.phone}</a>
+      {' · '}
+      <a href={`https://${CONTACT.web}`} target="_blank" rel="noreferrer" className="underline-offset-2 hover:underline">{CONTACT.web}</a>
+    </p>
+  );
+}

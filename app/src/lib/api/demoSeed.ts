@@ -327,6 +327,9 @@ const SEED_PROFILES: AccessProfile[] = ([['hset', 'HSET'], ['project_manager', '
 export function buildDemoSeed(): DemoDb {
   const jobRoles = [
     jr('jr-scaf', 'Scaffolder', 'Trade', ['internal', 'contractor']),
+    jr('jr-rig', 'Rigger', 'Trade', ['internal', 'contractor']),
+    jr('jr-dog', 'Dogger', 'Trade', ['internal', 'contractor']),
+    jr('jr-crane', 'Crane Operator', 'Trade', ['internal', 'contractor']),
     jr('jr-lab', 'Labourer', 'Level 1', ['internal', 'contractor']),
     jr('jr-lh', 'Leading Hand', 'Level 4', ['internal', 'contractor']),
     jr('jr-sup', 'Supervisor', 'Supervision', ['internal', 'contractor']),
@@ -335,7 +338,7 @@ export function buildDemoSeed(): DemoDb {
     jr('jr-hset', 'HSET Advisor', 'HSET', ['internal']),
   ];
   const rateTable: Record<string, [number, number]> = {
-    'jr-scaf': [62, 105], 'jr-lab': [45, 78], 'jr-lh': [66, 112], 'jr-sup': [85, 145],
+    'jr-scaf': [62, 105], 'jr-rig': [64, 108], 'jr-dog': [58, 98], 'jr-crane': [70, 118], 'jr-lab': [45, 78], 'jr-lh': [66, 112], 'jr-sup': [85, 145],
     'jr-op': [58, 98], 'jr-pm': [110, 185], 'jr-hset': [80, 140],
   };
 
@@ -401,10 +404,11 @@ export function buildDemoSeed(): DemoDb {
       ...lv('severity_levels', ['Low', 'Medium', 'High', 'Critical'], ['L', 'M', 'H', 'C']),
       ...lv('plant_categories', ['Excavator', 'Wheel Loader', 'Dozer', 'Grader', 'Roller / Compactor', 'Water Cart', 'Light Vehicle', 'Elevating Work Platform', 'Crane'], ['EX', 'WL', 'DZ', 'GR', 'RC', 'WC', 'LV', 'EWP', 'CR']),
       ...lv('hazard_categories', ['Working at Heights', 'Mobile Plant Interaction', 'Excavation / Trenching', 'Underground Services', 'Manual Handling', 'Heat Stress / Fatigue', 'Confined Space', 'Electrical']),
-      ...lv('ticket_types', ['HRW – Scaffolding', 'Construction Induction (White Card)', 'First Aid (HLTAID011)', 'Working at Heights', 'Confined Space Entry', 'HRW – Forklift (LF)', 'HRW – Boom Type EWP (WP)', 'HRW – Dogging (DG)', 'HRW – Rigging', 'Site Induction', 'Driver Licence'],
-        ['SC', 'WC', 'FA', 'WAH', 'CSE', 'LF', 'WP', 'DG', 'RG', 'SI', 'DL']).map((v) => (
+      ...lv('ticket_types', ['HRW – Scaffolding', 'Construction Induction (White Card)', 'First Aid (HLTAID011)', 'Working at Heights', 'Confined Space Entry', 'HRW – Forklift (LF)', 'HRW – Boom Type EWP (WP)', 'HRW – Dogging (DG)', 'HRW – Rigging', 'Site Induction', 'Driver Licence', 'HRW – Crane'],
+        ['SC', 'WC', 'FA', 'WAH', 'CSE', 'LF', 'WP', 'DG', 'RG', 'SI', 'DL', 'CR']).map((v) => (
           v.label === 'HRW – Scaffolding' || v.label === 'HRW – Rigging' ? { ...v, metadata: { classes: ['Basic', 'Intermediate', 'Advanced'] } }
-          : v.label === 'Driver Licence' ? { ...v, metadata: { classes: ['C', 'LR', 'MR', 'HR', 'HC', 'MC'] } } : v)),
+          : v.label === 'Driver Licence' ? { ...v, metadata: { classes: ['C', 'LR', 'MR', 'HR', 'HC', 'MC'] } }
+          : v.label === 'HRW – Crane' ? { ...v, metadata: { classes: ['C2', 'C6', 'C1', 'C0', 'CN', 'CV', 'CB', 'CT', 'CS', 'CD', 'CP'] } } : v)),
       ...lv('cost_codes', ['Labour – Direct', 'Plant – Owned', 'Plant – Hired', 'Materials', 'Subcontractors', 'Preliminaries'], ['1000', '2000', '2100', '3000', '4000', '5000']),
     ],
     templates,
