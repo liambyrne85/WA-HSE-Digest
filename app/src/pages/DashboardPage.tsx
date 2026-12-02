@@ -56,14 +56,13 @@ export default function DashboardPage() {
       {/* Hero */}
       <div className="mb-6 overflow-hidden rounded-2xl bg-brand-500 text-white">
         <div className="relative px-5 py-6 sm:px-7">
-          <div className="pointer-events-none absolute -right-10 -top-10 h-48 w-48 rounded-full bg-white/10 blur-2xl" />
-          <p className="text-xs font-bold uppercase tracking-widest text-hivis-400">
+          <p className="text-xs font-bold uppercase tracking-[0.12em] text-hivis-500">
             {new Date().toLocaleDateString('en-AU', { weekday: 'long', day: 'numeric', month: 'long' })}
           </p>
-          <h1 className="mt-1 text-3xl font-bold uppercase sm:text-4xl">
+          <h1 className="mt-1 text-3xl text-white sm:text-4xl">
             {greeting()}, {profile?.full_name.split(' ')[0]}
           </h1>
-          <p className="mt-1 text-sm text-white/85">
+          <p className="mt-1 text-sm text-steel-300">
             {isLeader && 'Here\'s what needs your attention across all sites and contractors.'}
             {isLead && 'Here’s what’s happening on your projects.'}
             {isWorker && 'Log your records, check your licences and stay safe out there.'}

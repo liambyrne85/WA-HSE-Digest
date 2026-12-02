@@ -343,19 +343,19 @@ function Tile({ label, value, sub, icon, tone, active, onClick }: {
   label: string; value: ReactNode; sub?: ReactNode; icon: ReactNode; tone: 'red' | 'amber' | 'green' | 'slate'; active: boolean; onClick: () => void;
 }) {
   const bar = { red: 'bg-red-600', amber: 'bg-amber-500', green: 'bg-emerald-600', slate: 'bg-steel-400' }[tone];
-  const num = { red: 'text-red-700', amber: 'text-steel-900', green: 'text-steel-900', slate: 'text-steel-900' }[tone];
+  const num = 'text-steel-900';
   return (
     <button type="button" onClick={onClick} aria-expanded={active}
       className={clsx('card relative flex min-h-[148px] flex-col overflow-hidden p-4 pl-5 text-left transition active:scale-[0.99]',
-        active ? 'ring-4 ring-brand-500/40' : 'hover:shadow-lg')}>
+        active ? 'outline outline-[3px] outline-hivis-500' : 'hover:border-steel-500')}>
       <span className={clsx('absolute inset-y-0 left-0 w-2', bar)} />
       <span className="flex items-start justify-between gap-2">
         <span className="text-xs font-bold uppercase tracking-wider text-steel-500">{label}</span>
-        <span className="text-steel-400">{icon}</span>
+        <span className="text-steel-500">{icon}</span>
       </span>
-      <span className={clsx('mt-2 font-display text-5xl font-bold leading-none', num)}>{value}</span>
+      <span className={clsx('mt-2 font-display text-5xl leading-none', num)}>{value}</span>
       <span className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-3">{sub}</span>
-      <span className="absolute bottom-3 right-3 text-steel-400"><ChevronDown className={clsx('h-5 w-5 transition', active && 'rotate-180')} /></span>
+      <span className="absolute bottom-3 right-3 text-steel-500"><ChevronDown className={clsx('h-5 w-5 transition', active && 'rotate-180')} /></span>
     </button>
   );
 }
@@ -408,7 +408,7 @@ function Row({ to, title, meta, badge, danger }: { to: string; title: string; me
           <span className={clsx('block truncate font-bold', danger ? 'text-red-800' : 'text-steel-900')}>{title}</span>
           <span className="block truncate text-xs text-steel-500">{meta.filter(Boolean).join(' · ')}</span>
         </span>
-        <span className="flex shrink-0 items-center gap-2">{badge}<ArrowRight className="h-4 w-4 text-steel-400" /></span>
+        <span className="flex shrink-0 items-center gap-2">{badge}<ArrowRight className="h-4 w-4 text-steel-500" /></span>
       </Link>
     </li>
   );

@@ -357,7 +357,7 @@ export function buildDemoSeed(): DemoDb {
 
   return {
     organizations: [
-      org(ORG_INTERNAL, 'Access & Site Services', 'internal', { abn: '12 345 678 901', contact_email: 'hset@accesssite.example' }),
+      org(ORG_INTERNAL, 'BCS', 'internal', { abn: '12 345 678 901', contact_email: 'hset@accesssite.example' }),
       org(ORG_ACME, 'Acme Scaffolding Pty Ltd', 'contractor', { abn: '98 765 432 100', contact_name: 'Alice Nguyen', contact_email: 'alice@acme.example', contact_phone: '0412 555 101' }),
       org(ORG_BRAVO, 'Bravo Access Services', 'contractor', { contact_name: 'Ben Hughes', contact_email: 'ben@bravo.example', contact_phone: '0412 555 202' }),
     ],
@@ -380,7 +380,7 @@ export function buildDemoSeed(): DemoDb {
     projects: [
       { id: 'p-1', code: 'PHW', name: 'Port Hedland Wharf Upgrade', client_name: 'Pilbara Ports', site_location: 'Port Hedland, WA', status: 'active', is_active: true, start_date: '2026-02-01', end_date: '2027-06-30', description: 'Access scaffolding and hung scaffolds under the wharf deck.', created_at: now, organization_ids: [ORG_ACME, ORG_BRAVO] },
       { id: 'p-2', code: 'KGP', name: 'Karratha Gas Plant Shutdown', client_name: 'North West Energy', site_location: 'Karratha, WA', status: 'active', is_active: true, start_date: '2026-09-15', end_date: '2026-12-20', description: 'Shutdown access to tanks and pipe racks.', created_at: now, organization_ids: [ORG_ACME], scaffold_inspection_days: 7 },
-      { id: 'p-3', code: 'EQT', name: 'Elizabeth Quay Tower Facade', client_name: 'Swan Developments', site_location: 'Perth CBD, WA', status: 'planning', is_active: true, start_date: '2027-01-10', end_date: null, description: null, created_at: now, organization_ids: [] },
+      { id: 'p-3', code: 'EQT', name: 'Elizabeth Quay Tower Facade', client_name: 'Swan Developments', site_location: 'Kwinana, WA', status: 'planning', is_active: true, start_date: '2027-01-10', end_date: null, description: null, created_at: now, organization_ids: [] },
       { id: 'p-4', code: 'BNH', name: 'Bunbury Harbour Conveyor', client_name: 'South West Ports', site_location: 'Bunbury, WA', status: 'completed', is_active: false, start_date: '2025-03-01', end_date: '2026-04-30', description: null, created_at: now, organization_ids: [] },
     ],
     lookupLists: [

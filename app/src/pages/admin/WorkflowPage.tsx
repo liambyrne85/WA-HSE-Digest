@@ -467,7 +467,7 @@ function RulesTab({ rules, pipelines, people, onEdit, onToggle, onDelete }: {
                     </span>
                     {r.approval_chain.map((s) => (
                       <span key={s.step} className="contents">
-                        <ArrowRight className="h-4 w-4 text-steel-400" />
+                        <ArrowRight className="h-4 w-4 text-steel-500" />
                         <span className="inline-flex items-center gap-1.5 rounded-lg bg-violet-50 px-2.5 py-1.5 font-semibold text-violet-900 ring-1 ring-violet-200">
                           <GitBranch className="h-4 w-4" />Approve: {ROLE_LABEL[s.role]}{s.sla_hours ? ` · ${s.sla_hours}h` : ''}
                         </span>
@@ -477,7 +477,7 @@ function RulesTab({ rules, pipelines, people, onEdit, onToggle, onDelete }: {
                       const Icon = ACTION_META[a.type].icon;
                       return (
                         <span key={i} className="contents">
-                          <ArrowRight className="h-4 w-4 text-steel-400" />
+                          <ArrowRight className="h-4 w-4 text-steel-500" />
                           <span className="inline-flex items-center gap-1.5 rounded-lg bg-brand-50 px-2.5 py-1.5 font-semibold text-brand-900 ring-1 ring-brand-200">
                             <Icon className="h-4 w-4" />{ACTION_META[a.type].label}: {a.recipients.map((x) => recipientLabel(x, r.module, people)).join(', ')}
                           </span>
@@ -488,7 +488,7 @@ function RulesTab({ rules, pipelines, people, onEdit, onToggle, onDelete }: {
                   <div className="mt-3 flex gap-2 border-t border-steel-100 pt-3">
                     <Button size="sm" variant="secondary" icon={<Pencil className="h-4 w-4" />} onClick={() => onEdit(r)}>Edit</Button>
                     <Button size="sm" variant="ghost" className="!text-red-600" icon={<Trash2 className="h-4 w-4" />} onClick={() => onDelete(r)}>Delete</Button>
-                    <span className="ml-auto self-center text-xs font-semibold text-steel-400">Priority {r.priority}</span>
+                    <span className="ml-auto self-center text-xs font-semibold text-steel-500">Priority {r.priority}</span>
                   </div>
                 </li>
               ))}
@@ -568,7 +568,7 @@ function PipelinesTab({ pipelines, onSaved }: { pipelines: WorkflowPipeline[]; o
         <div className="mb-4 flex flex-wrap items-center gap-1.5">
           {statuses.map((s, i) => (
             <span key={i} className="contents">
-              {i > 0 && <ArrowRight className="h-4 w-4 text-steel-400" />}
+              {i > 0 && <ArrowRight className="h-4 w-4 text-steel-500" />}
               <Badge color={s.color}>{s.label || '…'}</Badge>
             </span>
           ))}

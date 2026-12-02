@@ -28,7 +28,7 @@ export function InspectionReport({ ins, checklist, defects = [] }: { ins: Scaffo
                 <li key={it.id} className={clsx('space-y-2 px-4 py-3', a.result === 'fail' && 'bg-red-50')}>
                   <div className="flex items-start justify-between gap-3">
                     <p className="font-semibold text-steel-900">{it.label}</p>
-                    {r ? <Badge color={r.color}>{r.label}</Badge> : <span className="text-xs italic text-steel-400">Not answered</span>}
+                    {r ? <Badge color={r.color}>{r.label}</Badge> : <span className="text-xs italic text-steel-500">Not answered</span>}
                   </div>
                   {a.comment && <p className="text-sm text-steel-700">{a.comment}</p>}
                   {!!a.photos?.length && <div className="flex flex-wrap gap-2">{a.photos.map((p, i) => <StoredImage key={i} value={p} alt={`${it.label} photo ${i + 1}`} className="h-24 w-24" />)}</div>}

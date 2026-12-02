@@ -250,7 +250,7 @@ function VersionsPanel({ versions, current, onView, onRestore }: {
             <p className="font-display text-xl font-bold">v{v.version}</p>
             {v.version === current && <Badge color="green">Live</Badge>}
           </div>
-          <p className="text-sm text-steel-700">{v.change_note || <span className="italic text-steel-400">No change note</span>}</p>
+          <p className="text-sm text-steel-700">{v.change_note || <span className="italic text-steel-500">No change note</span>}</p>
           <p className="mt-1 text-xs text-steel-500">Published {formatDate(v.published_at)} · {v.schema.sections.reduce((n, s) => n + s.questions.length, 0)} questions</p>
           <div className="mt-2 flex gap-2">
             <Button size="sm" variant="secondary" icon={<Eye className="h-4 w-4" />} onClick={() => onView(v)}>View</Button>

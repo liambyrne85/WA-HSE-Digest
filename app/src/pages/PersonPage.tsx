@@ -166,7 +166,7 @@ export default function PersonPage() {
 
           <Card title="Scaffold inspections">
             <div className="flex items-start gap-3">
-              {canInspect ? <CheckCircle2 className="h-7 w-7 shrink-0 text-emerald-600" /> : <XCircle className="h-7 w-7 shrink-0 text-steel-400" />}
+              {canInspect ? <CheckCircle2 className="h-7 w-7 shrink-0 text-emerald-600" /> : <XCircle className="h-7 w-7 shrink-0 text-steel-500" />}
               <div className="min-w-0 flex-1">
                 <p className="font-bold">{canInspect ? 'Can sign off scaffold inspections' : 'Cannot sign off scaffold inspections'}</p>
                 <ul className="mt-1 space-y-0.5 text-sm text-steel-600">
@@ -221,10 +221,10 @@ export default function PersonPage() {
               <ol className="max-h-80 divide-y divide-steel-100 overflow-y-auto">
                 {data.audit.sort((a, b) => b.changed_at.localeCompare(a.changed_at)).map((a) => (
                   <li key={a.id} className="flex gap-2.5 px-4 py-2.5 text-sm">
-                    <History className="mt-0.5 h-4 w-4 shrink-0 text-steel-400" />
+                    <History className="mt-0.5 h-4 w-4 shrink-0 text-steel-500" />
                     <div className="min-w-0">
                       <p className="text-steel-800">{describeChange(a, names) || 'Updated'}</p>
-                      <p className="text-xs text-steel-400">{formatDateTime(a.changed_at)}</p>
+                      <p className="text-xs text-steel-500">{formatDateTime(a.changed_at)}</p>
                     </div>
                   </li>
                 ))}

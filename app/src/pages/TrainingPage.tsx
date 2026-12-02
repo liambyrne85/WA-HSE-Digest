@@ -132,7 +132,7 @@ export default function TrainingPage() {
                       </dl>
                       <div className="mt-3 flex items-center gap-2 border-t border-steel-100 pt-3">
                         {t.verified_at ? <span className="flex items-center gap-1 text-xs font-bold uppercase text-emerald-700"><BadgeCheck className="h-4 w-4" />Verified</span>
-                          : <span className="text-xs font-bold uppercase text-steel-400">Unverified</span>}
+                          : <span className="text-xs font-bold uppercase text-steel-500">Unverified</span>}
                         <Button className="ml-auto" size="sm" variant="ghost" icon={<Pencil className="h-4 w-4" />} onClick={() => setEditing(t)}>Edit</Button>
                         <Button size="sm" variant="ghost" aria-label="Remove" icon={<Trash2 className="h-4 w-4 text-red-600" />} onClick={() => del(t)} />
                       </div>

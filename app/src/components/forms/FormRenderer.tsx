@@ -169,7 +169,7 @@ function TableInput({ columns, value, onChange }: { columns: TableColumn[]; valu
   const totals = columns.filter((c) => c.type === 'number').map((c) => ({
     c, sum: rows.reduce((n, r) => n + (Number(r[c.id]) || 0), 0),
   }));
-  if (!columns.length) return <p className="text-sm text-steel-400">No columns set up for this table.</p>;
+  if (!columns.length) return <p className="text-sm text-steel-500">No columns set up for this table.</p>;
   return (
     <div className="space-y-2">
       {rows.map((r, i) => (
@@ -254,7 +254,7 @@ export function QuestionInput({ q, answers, setAnswer, errors, negativeExtra }: 
     <div className={clsx('rounded-xl border-2 bg-white p-4', err ? 'border-red-300' : 'border-steel-200', q.critical && isNegative(q, v) && 'border-red-500 bg-red-50/40')}>
       <div className="mb-3 flex items-start justify-between gap-3">
         <label className="text-[15px] font-bold leading-snug text-steel-900" htmlFor={`q-${q.id}`}>
-          {q.label || <span className="italic text-steel-400">Untitled question</span>}
+          {q.label || <span className="italic text-steel-500">Untitled question</span>}
           {q.required && <span className="ml-1 text-brand-600">*</span>}
         </label>
         {q.critical && <span className="shrink-0 rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-red-700">Critical</span>}
@@ -369,7 +369,7 @@ export function FormRenderer({ schema, onSubmit, onSaveDraft, submitLabel = 'Sub
           </legend>
           {s.description && <p className="text-sm text-steel-600">{s.description}</p>}
           {s.questions.map((q) => <QuestionInput key={q.id} q={q} answers={answers} setAnswer={setAnswer} errors={errors} negativeExtra={negativeExtra} />)}
-          {!s.questions.length && <p className="rounded-lg border-2 border-dashed border-steel-200 p-4 text-center text-sm text-steel-400">No questions in this section yet.</p>}
+          {!s.questions.length && <p className="rounded-lg border-2 border-dashed border-steel-200 p-4 text-center text-sm text-steel-500">No questions in this section yet.</p>}
         </fieldset>
       ))}
       {submitted && Object.keys(errors).length > 0 && (

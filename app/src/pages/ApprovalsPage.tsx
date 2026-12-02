@@ -42,7 +42,7 @@ export default function ApprovalsPage() {
                       {a.due_at && <span className={clsx(overdue && 'font-bold text-red-600')}> · {overdue ? 'Overdue since' : 'Due'} {formatDateTime(a.due_at)}</span>}
                     </p>
                   </div>
-                  <ArrowRight className="h-5 w-5 shrink-0 text-steel-400" />
+                  <ArrowRight className="h-5 w-5 shrink-0 text-steel-500" />
                 </Link>
               </li>
             );

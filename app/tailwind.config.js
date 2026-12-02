@@ -1,19 +1,39 @@
 /** @type {import('tailwindcss').Config} */
+// BCS brand kit: colours only from the locked palette, Archivo Black / Archivo, square corners.
+const G = '#1B1F24', GM = '#3A434D', ST = '#5F6873', CO = '#F1F2F4', LN = '#DADDE1', MS = '#AEB5BD';
+const ERROR = '#B42318', SUCCESS = '#1E7B4A', WARNING = '#FFC20E', ORANGE = '#FF5F1F', ORANGE_HOVER = '#FF7A45', ORANGE_TEXT = '#B83F0F';
+// Light shades of a status colour are Concrete / line (no coloured tints); strong shades are the status colour.
+const status = (c) => ({ 50: CO, 100: CO, 200: LN, 300: c, 400: c, 500: c, 600: c, 700: c, 800: c, 900: c, 950: c });
+const neutral = { 50: CO, 100: CO, 200: LN, 300: MS, 400: ST, 500: GM, 600: GM, 700: G, 800: G, 900: G, 950: G };
+const varScale = (name, shades) => Object.fromEntries(shades.map((s) => [s, `rgb(var(--${name}-${s}) / <alpha-value>)`]));
+const radius = Object.fromEntries(['none', 'sm', 'DEFAULT', 'md', 'lg', 'xl', '2xl', '3xl', 'full'].map((k) => [k, '0']));
+
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
+    borderRadius: radius,
     extend: {
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
-        display: ['"Barlow Condensed"', 'Inter', 'system-ui', 'sans-serif'],
+        sans: ['Archivo', 'Arial', '"Helvetica Neue"', 'Helvetica', 'sans-serif'],
+        display: ['"Archivo Black"', '"Arial Black"', 'Arial', '"Helvetica Neue"', 'Helvetica', 'sans-serif'],
+        // References and codes stay in Archivo (no monospace in the brand); tabular figures keep them aligned.
+        mono: ['Archivo', 'Arial', '"Helvetica Neue"', 'Helvetica', 'sans-serif'],
       },
       colors: {
-        // Brand palette from CSS variables (Leaders set the colours in Settings → Branding).
-        brand: { 50: 'rgb(var(--brand-50) / <alpha-value>)', 100: 'rgb(var(--brand-100) / <alpha-value>)', 200: 'rgb(var(--brand-200) / <alpha-value>)', 300: 'rgb(var(--brand-300) / <alpha-value>)', 400: 'rgb(var(--brand-400) / <alpha-value>)', 500: 'rgb(var(--brand-500) / <alpha-value>)', 600: 'rgb(var(--brand-600) / <alpha-value>)', 700: 'rgb(var(--brand-700) / <alpha-value>)', 800: 'rgb(var(--brand-800) / <alpha-value>)', 900: 'rgb(var(--brand-900) / <alpha-value>)' },
-        steel: { 50: 'rgb(var(--steel-50) / <alpha-value>)', 100: 'rgb(var(--steel-100) / <alpha-value>)', 200: 'rgb(var(--steel-200) / <alpha-value>)', 300: 'rgb(var(--steel-300) / <alpha-value>)', 400: 'rgb(var(--steel-400) / <alpha-value>)', 500: 'rgb(var(--steel-500) / <alpha-value>)', 600: 'rgb(var(--steel-600) / <alpha-value>)', 700: 'rgb(var(--steel-700) / <alpha-value>)', 800: 'rgb(var(--steel-800) / <alpha-value>)', 900: 'rgb(var(--steel-900) / <alpha-value>)', 950: 'rgb(var(--steel-950) / <alpha-value>)' },
-        hivis: { 50: 'rgb(var(--hivis-50) / <alpha-value>)', 100: 'rgb(var(--hivis-100) / <alpha-value>)', 300: 'rgb(var(--hivis-300) / <alpha-value>)', 400: 'rgb(var(--hivis-400) / <alpha-value>)', 500: 'rgb(var(--hivis-500) / <alpha-value>)', 600: 'rgb(var(--hivis-600) / <alpha-value>)', 700: 'rgb(var(--hivis-700) / <alpha-value>)' },
+        brand: varScale('brand', [50, 100, 200, 300, 400, 500, 600, 700, 800, 900]),
+        steel: varScale('steel', [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]),
+        hivis: varScale('hivis', [50, 100, 300, 400, 500, 600, 700]),
+        // Status colours (functional only)
+        red: status(ERROR), rose: status(ERROR),
+        emerald: status(SUCCESS), green: status(SUCCESS),
+        amber: { ...status(WARNING), 600: GM, 700: G, 800: G, 900: G, 950: G }, // safety yellow is never text on White
+        yellow: { ...status(WARNING), 600: GM, 700: G, 800: G, 900: G, 950: G },
+        orange: { 50: CO, 100: CO, 200: LN, 300: ORANGE_HOVER, 400: ORANGE_HOVER, 500: ORANGE, 600: ORANGE_TEXT, 700: ORANGE_TEXT, 800: ORANGE_TEXT, 900: ORANGE_TEXT, 950: ORANGE_TEXT },
+        blue: neutral, sky: neutral, indigo: neutral, violet: neutral, purple: neutral, slate: neutral, gray: neutral,
+        graphite: { DEFAULT: G, deep: '#121519' }, gunmetal: GM, concrete: CO, line: { DEFAULT: LN, dark: '#323942' },
+        error: ERROR, success: SUCCESS, warning: WARNING,
       },
-      boxShadow: { card: '0 1px 0 rgba(17,20,25,0.04), 0 1px 3px rgba(17,20,25,0.08)' },
+      boxShadow: { card: 'none', DEFAULT: '0 1px 2px rgba(27,31,36,.08), 0 4px 12px rgba(27,31,36,.06)' },
     },
   },
   plugins: [],

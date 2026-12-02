@@ -41,7 +41,7 @@ export const NAV: NavItem[] = [
   { to: '/admin/templates', label: 'Form Templates', icon: LayoutTemplate, roles: ADMIN_HSET, section: 'admin' },
   { to: '/admin/workflow', label: 'Workflow Settings', icon: Workflow, roles: ADMIN_HSET, section: 'admin' },
   { to: '/admin/scaffolds', label: 'Scaffold Settings', icon: SlidersHorizontal, roles: ['admin'], section: 'admin' },
-  { to: '/admin/branding', label: 'Branding', icon: Palette, roles: ['admin'], section: 'admin' },
+  { to: '/admin/branding', label: 'Brand & Email', icon: Palette, roles: ['admin'], section: 'admin' },
   { to: '/profile', label: 'My Profile', icon: User, roles: ALL, section: 'account' },
 ];
 

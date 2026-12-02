@@ -79,7 +79,7 @@ export default function VehiclesPage() {
 
       <div className="mb-4 grid gap-3 sm:grid-cols-3">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-steel-400" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-steel-500" />
           <Input aria-label="Search vehicles" placeholder="Fleet no., rego, operator…" className="pl-10" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <Select aria-label="Project" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
@@ -108,7 +108,7 @@ export default function VehiclesPage() {
                 <button type="button" className="flex-1 p-4 text-left" onClick={() => setParams({ focus: v.id }, { replace: true })}>
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="font-display text-2xl font-bold leading-tight">{v.fleet_number}</p>
+                      <p className="whitespace-nowrap text-2xl font-bold leading-tight tracking-tight">{v.fleet_number}</p>
                       <p className="truncate text-sm text-steel-600">{[v.rego, v.vehicle_type].filter(Boolean).join(' · ') || '—'}</p>
                     </div>
                     {out ? <VStatus k="out_of_service" /> : !v.is_active ? <Badge color="slate">Inactive</Badge> : <VStatus k="in_service" />}

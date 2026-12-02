@@ -122,7 +122,7 @@ export function LicencesPanel({ profileId, tickets, types, canEdit, canVerify, o
           return (
             <li key={t.id} className={`flex gap-3 px-4 py-3 ${st.color === 'red' ? 'bg-red-50' : st.color === 'amber' ? 'bg-amber-50/60' : ''}`}>
               {t.file_path ? <StoredImage value={t.file_path} alt={`${t.ticket_type} card`} className="h-14 w-20 shrink-0" />
-                : <span className="flex h-14 w-20 shrink-0 items-center justify-center rounded-lg border-2 border-dashed border-steel-200 text-[10px] font-bold uppercase text-steel-400">No photo</span>}
+                : <span className="flex h-14 w-20 shrink-0 items-center justify-center rounded-lg border-2 border-dashed border-steel-200 text-[10px] font-bold uppercase text-steel-500">No photo</span>}
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="font-bold leading-snug">{t.ticket_type}{t.licence_class ? ` – ${t.licence_class}` : ''}</p>

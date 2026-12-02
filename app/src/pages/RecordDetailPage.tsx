@@ -83,7 +83,7 @@ export default function RecordDetailPage() {
             const current = s.key === r.status;
             return (
               <li key={s.key} className={clsx('flex min-w-[110px] flex-1 items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-bold uppercase',
-                current ? 'bg-steel-900 text-white' : done ? 'bg-emerald-50 text-emerald-800' : 'bg-white text-steel-400 ring-1 ring-steel-200')}>
+                current ? 'bg-steel-900 text-white' : done ? 'bg-emerald-50 text-emerald-800' : 'bg-white text-steel-500 ring-1 ring-steel-200')}>
                 {done ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : <Circle className={clsx('h-4 w-4 shrink-0', current && 'fill-hivis-500 text-hivis-500')} />}
                 <span className="truncate">{s.label}</span>
               </li>
@@ -223,7 +223,7 @@ export default function RecordDetailPage() {
                       {e.kind === 'comment' && 'commented'}
                     </p>
                     {e.kind === 'comment' && <p className="mt-0.5 whitespace-pre-wrap rounded-lg bg-steel-50 px-3 py-2 text-steel-800">{e.body}</p>}
-                    <p className="text-xs text-steel-400">{formatDateTime(e.created_at)}</p>
+                    <p className="text-xs text-steel-500">{formatDateTime(e.created_at)}</p>
                   </div>
                 </li>
               ))}

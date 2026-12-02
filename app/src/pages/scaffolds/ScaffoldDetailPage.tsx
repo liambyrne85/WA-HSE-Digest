@@ -142,7 +142,7 @@ export default function ScaffoldDetailPage() {
                       <p className="truncate text-xs text-steel-500">{formatDateTime(i.signed_at)} · {i.inspector_name}{i.inspector_licence_class ? ` (${i.inspector_licence_class})` : ''}{i.failed_count ? ` · ${i.failed_count} failed` : ''}</p>
                     </div>
                     <Badge color={SCAFFOLD_STATUS[i.outcome]!.color}>{SCAFFOLD_STATUS[i.outcome]!.short}</Badge>
-                    <ArrowRight className="h-4 w-4 text-steel-400" />
+                    <ArrowRight className="h-4 w-4 text-steel-500" />
                   </Link>
                 </li>
               ))}
@@ -182,11 +182,11 @@ export default function ScaffoldDetailPage() {
             <ol className="max-h-80 divide-y divide-steel-100 overflow-y-auto">
               {[...data.audit].sort((a, b) => b.changed_at.localeCompare(a.changed_at)).map((a) => (
                 <li key={a.id} className="flex gap-2.5 px-4 py-2.5 text-sm">
-                  <History className="mt-0.5 h-4 w-4 shrink-0 text-steel-400" />
+                  <History className="mt-0.5 h-4 w-4 shrink-0 text-steel-500" />
                   <div className="min-w-0">
                     <p className="text-steel-800">{a.changed_by ? <b>{person(a.changed_by)}: </b> : null}
                       {a.action === 'insert' ? 'Registered' : Object.keys(a.new_data ?? {}).filter((k) => FIELD[k]).map((k) => `${FIELD[k]} ${show(k, a.old_data?.[k])} → ${show(k, a.new_data?.[k])}`).join('; ') || 'Updated'}</p>
-                    <p className="text-xs text-steel-400">{formatDateTime(a.changed_at)}</p>
+                    <p className="text-xs text-steel-500">{formatDateTime(a.changed_at)}</p>
                   </div>
                 </li>
               ))}

@@ -13,7 +13,7 @@ import type {
  * policies so each role sees what it would see in production. It is NOT a
  * security boundary — production access control lives in Postgres RLS.
  */
-const DB_KEY = 'fieldops-demo-db-v9';
+const DB_KEY = 'fieldops-demo-db-v10';
 const SESSION_KEY = 'fieldops-demo-session';
 
 // A tiny signature image for the seeded inspections.
@@ -716,7 +716,7 @@ export function createDemoApi(): Api {
       extra: Record<string, ScaffoldInspection['items'][string]> = {}, restriction: string | null = null, who = 'u-emp') =>
       insertInspection({ id: uuid(), scaffold_id: sc.id, inspection_type: type, checklist_id: cl.id, items: { ...allPass(), ...extra }, photos: [],
         outcome, restriction, notes: null, signature: SIGNATURE, signed_at: ago(days), latitude: -20.3106, longitude: 118.5753, gps_accuracy_m: 8 }, who);
-    const base = { erected_by_name: 'Access & Site Services crew', photos: [] as string[] };
+    const base = { erected_by_name: 'BCS crew', photos: [] as string[] };
     const s1 = createScaffold({ ...base, project_id: 'p-1', location: 'Berth 3 – hung scaffold under conveyor, bays 12–16', scaffold_type: 'hung', duty_class: 'medium', max_load_kg: 450, height_m: 6, lifts: 3, bays: 5, erected_on: addDays(perthToday(), -12), erected_by_id: 'u-emp' });
     insp(s1, 12, 'handover', 'safe'); insp(s1, 5, 'periodic', 'safe');
     const s2 = createScaffold({ ...base, project_id: 'p-1', location: 'Ship loader SL-2 access tower', scaffold_type: 'independent', duty_class: 'heavy', max_load_kg: 675, height_m: 18, lifts: 9, bays: 2, erected_on: addDays(perthToday(), -20) });

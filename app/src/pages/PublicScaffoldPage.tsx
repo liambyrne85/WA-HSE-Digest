@@ -2,6 +2,7 @@ import { clsx } from 'clsx';
 import { AlertTriangle, Ban, CheckCircle2, Clock, Hammer, LogIn, PackageX, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Badge, Button, Card, Spinner } from '../components/ui';
+import { BrandLockup, LEGAL_LINE } from '../components/layout/BrandMark';
 import { api } from '../lib/api';
 import { DUTY_CLASS, INSPECTION_TYPE, SCAFFOLD_STATUS, SCAFFOLD_TYPE, formatDate, formatDateTime } from '../lib/labels';
 import type { PublicScaffoldResult, PublicScaffoldView, ScaffoldChecklist, ScaffoldInspection } from '../lib/types';
@@ -63,12 +64,12 @@ export default function PublicScaffoldPage({ token }: { token: string }) {
 
   return (
     <Shell company={v.company}>
-      <div className={clsx('rounded-2xl px-5 py-6 text-center shadow-lg', b.cls)} role="status" aria-live="polite">
+      <div className={clsx('px-5 py-6 text-center', b.cls)} role="status" aria-live="polite">
         <Icon className="mx-auto h-14 w-14" />
-        <p className="mt-2 font-display text-4xl font-bold uppercase leading-none sm:text-5xl">{b.text}</p>
+        <p className="mt-2 font-display text-4xl leading-none sm:text-5xl">{b.text}</p>
         {s.live_status === 'restricted' && s.restriction && <p className="mt-3 text-xl font-bold">{s.restriction}</p>}
         {s.live_status === 'overdue' && <p className="mt-3 text-lg font-semibold">Inspection was due {formatDate(s.next_inspection_due)}</p>}
-        {s.live_status === 'awaiting' && <p className="mt-3 text-lg font-semibold">Not yet handed over — awaiting inspection</p>}
+        {s.live_status === 'awaiting' && <p className="mt-3 text-lg font-semibold">Not yet handed over. Awaiting inspection.</p>}
         {s.live_status === 'unsafe' && s.status_reason && <p className="mt-3 text-lg font-semibold">{s.status_reason}</p>}
         {s.live_status === 'dismantled' && s.dismantled_on && <p className="mt-3 text-lg font-semibold">Dismantled {formatDate(s.dismantled_on)}</p>}
       </div>
@@ -122,22 +123,22 @@ export default function PublicScaffoldPage({ token }: { token: string }) {
       )}
 
       <div className="mt-6 flex flex-col items-center gap-2 pb-8 text-center text-xs text-steel-500">
-        <p>Live status checked {formatDateTime(v.as_of)} (Perth). This page always shows the current status — a printed tag can be out of date.</p>
+        <p>Live status checked {formatDateTime(v.as_of)} (WA time). This page always shows the current status. A printed tag can be out of date.</p>
         <button type="button" onClick={load} className="flex min-h-[44px] items-center gap-1.5 font-semibold text-brand-700"><RefreshCw className="h-4 w-4" />Refresh</button>
       </div>
     </Shell>
   );
 }
 
-function Shell({ children, company }: { children: React.ReactNode; company?: PublicScaffoldView['company'] }) {
+function Shell({ children }: { children: React.ReactNode; company?: PublicScaffoldView['company'] }) {
   return (
     <div className="min-h-screen bg-steel-100">
-      <header className="flex items-center gap-3 bg-steel-900 px-4 py-3 text-white">
-        {company?.logo_url ? <img src={company.logo_url} alt="" className="h-9 w-auto rounded bg-white p-1" /> : null}
-        <span className="font-display text-lg font-bold uppercase tracking-wide">{company?.name ?? 'Scaffold status'}</span>
-        <span className="ml-auto text-xs font-semibold uppercase tracking-wider text-steel-300">Scaff tag</span>
+      <header className="flex min-h-[64px] items-center gap-3 bg-steel-900 px-4 text-white">
+        <BrandLockup size="sm" />
+        <span className="ml-auto text-xs font-bold uppercase tracking-[0.12em] text-steel-300">Scaff tag</span>
       </header>
       <main className="mx-auto max-w-2xl px-4 pt-4">{children}</main>
+      <footer className="mt-4 bg-steel-100 px-4 py-6 text-center text-xs text-steel-500">{LEGAL_LINE}</footer>
     </div>
   );
 }

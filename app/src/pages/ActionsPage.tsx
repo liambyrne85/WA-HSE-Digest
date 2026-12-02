@@ -56,7 +56,7 @@ export default function ActionsPage() {
       ]} />
       <div className="my-4 grid gap-3 sm:grid-cols-2">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-steel-400" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-steel-500" />
           <Input aria-label="Search actions" placeholder="Reference, action, person…" className="pl-10" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <Select aria-label="Raised from" value={source} onChange={(e) => setSource(e.target.value)}>

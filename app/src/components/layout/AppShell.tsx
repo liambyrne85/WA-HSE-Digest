@@ -30,7 +30,7 @@ function NavList({ items, onNavigate }: { items: (NavItem & { label: string })[]
     <nav className="space-y-5">
       {sections.map(({ s, items }) => (
         <div key={s}>
-          {SECTION_LABEL[s] && <p className="mb-1.5 px-3 text-[11px] font-bold uppercase tracking-widest text-steel-500">{SECTION_LABEL[s]}</p>}
+          {SECTION_LABEL[s] && <p className="mb-1.5 px-3 text-[11px] font-bold uppercase tracking-widest text-steel-400">{SECTION_LABEL[s]}</p>}
           <ul className="space-y-0.5">
             {items.map((n) => (
               <li key={n.to}>
@@ -167,7 +167,7 @@ function NotificationBell() {
                     <span className="min-w-0">
                       <span className="block text-sm font-bold text-steel-900">{n.title}</span>
                       {n.body && <span className="block text-sm text-steel-600">{n.body}</span>}
-                      <span className="mt-0.5 block text-xs text-steel-400">{formatDate(n.created_at)}</span>
+                      <span className="mt-0.5 block text-xs text-steel-500">{formatDate(n.created_at)}</span>
                     </span>
                   </button>
                 </li>
@@ -254,7 +254,7 @@ function BottomNav({ onQuick, onMenu }: { onQuick: () => void; onMenu: () => voi
         {S1 && <NavLink to={S1.to} className={cls}><S1.icon className="h-6 w-6" />{short(S1.label)}</NavLink>}
         <div className="flex flex-1 items-start justify-center">
           <button onClick={onQuick} aria-label="Quick log"
-            className="-mt-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-hivis-500 text-steel-900 shadow-lg shadow-steel-900/30 ring-4 ring-white active:bg-hivis-400">
+            className="-mt-6 flex h-16 w-16 items-center justify-center border-t-4 border-hivis-500 bg-steel-900 text-white ring-4 ring-white active:bg-steel-700">
             <Plus className="h-8 w-8" strokeWidth={3} />
           </button>
         </div>

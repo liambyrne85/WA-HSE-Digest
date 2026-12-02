@@ -13,9 +13,9 @@ export const ROLE_LABEL: Record<AppRole, string> = {
 };
 export const ROLE_COLOR: Record<AppRole, BadgeColor> = {
   admin: 'purple',
-  hset: 'red',
+  hset: 'blue',
   project_manager: 'blue',
-  supervisor: 'green',
+  supervisor: 'slate',
   worker: 'slate',
 };
 export const ROLE_DESCRIPTION: Record<AppRole, string> = {
@@ -205,9 +205,9 @@ export const isFormModule = (m: string): m is FormModule => (FORM_MODULES as str
 export const INCIDENT_CATEGORY: Record<string, { label: string; color: BadgeColor }> = {
   injury: { label: 'Injury', color: 'red' },
   near_miss: { label: 'Near miss', color: 'amber' },
-  property_damage: { label: 'Property damage', color: 'orange' },
+  property_damage: { label: 'Property damage', color: 'blue' },
   vehicle_plant: { label: 'Vehicle / plant', color: 'blue' },
-  environmental: { label: 'Environmental', color: 'green' },
+  environmental: { label: 'Environmental', color: 'slate' },
 };
 
 export const INVESTIGATION_STATUS: Record<string, { label: string; color: BadgeColor }> = {

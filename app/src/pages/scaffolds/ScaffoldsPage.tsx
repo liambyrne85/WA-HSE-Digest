@@ -68,7 +68,7 @@ export default function ScaffoldsPage() {
         {[
           { label: 'Overdue', n: count('overdue'), tone: 'bg-red-600 text-white' },
           { label: 'Due in 7 days', n: active.filter((s) => dueSoon(s)).length, tone: 'bg-amber-400 text-steel-900' },
-          { label: 'Unsafe', n: count('unsafe') + count('awaiting'), tone: 'bg-red-100 text-red-900' },
+          { label: 'Unsafe', n: count('unsafe') + count('awaiting'), tone: 'bg-white text-red-600 ring-2 ring-inset ring-red-600' },
           { label: 'Open defects', n: openDefects.length, tone: 'bg-steel-800 text-white' },
         ].map((c) => (
           <button key={c.label} type="button" onClick={() => setParams(c.label === 'Open defects' ? { tab: 'defects' } : { tab: 'attention' }, { replace: true })}
@@ -88,7 +88,7 @@ export default function ScaffoldsPage() {
 
       <div className="my-4 grid gap-3 sm:grid-cols-2">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-steel-400" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-steel-500" />
           <Input aria-label="Search scaffolds" placeholder="Scaffold ID or location…" className="pl-10" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <Select aria-label="Project" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
@@ -131,8 +131,8 @@ export default function ScaffoldsPage() {
               <li key={s.id}>
                 <button type="button" onClick={() => nav(`/scaffolds/${s.id}`)} className="card relative flex h-full w-full flex-col overflow-hidden p-4 pl-6 text-left active:scale-[0.99]">
                   <span className={clsx('absolute inset-y-0 left-0 w-2.5', SCAFFOLD_STATUS[live]!.banner.split(' ')[0])} />
-                  <span className="flex items-start justify-between gap-2">
-                    <span className="font-display text-2xl font-bold leading-tight">{s.scaffold_number}</span>
+                  <span className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
+                    <span className="whitespace-nowrap text-xl font-bold leading-tight tracking-tight sm:text-2xl">{s.scaffold_number}</span>
                     <StatusPill s={s} />
                   </span>
                   <span className="mt-1 line-clamp-2 font-semibold text-steel-800">{s.location}</span>

@@ -230,7 +230,7 @@ export default function PeoplePage() {
             <>
               <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
                 <div className="relative sm:col-span-2">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-steel-400" />
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-steel-500" />
                   <Input aria-label="Search people" className="pl-10" placeholder="Name, email, employee ID" value={q} onChange={(e) => setQ(e.target.value)} />
                 </div>
                 <Select aria-label="Role" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value as AppRole | '')}>
@@ -288,7 +288,7 @@ export default function PeoplePage() {
                               </p>
                             )}
                           </div>
-                          <ArrowRight className="h-5 w-5 shrink-0 text-steel-400" />
+                          <ArrowRight className="h-5 w-5 shrink-0 text-steel-500" />
                         </Link>
                       </li>
                     );
@@ -335,7 +335,7 @@ export default function PeoplePage() {
                   const n = data.people.filter((p) => p.job_role_id === j.id && p.is_active).length;
                   return (
                     <li key={j.id} className={clsx('flex min-h-[64px] items-center gap-3 px-4 py-2', !j.is_active && 'opacity-50')}>
-                      <HardHat className="h-5 w-5 shrink-0 text-steel-400" />
+                      <HardHat className="h-5 w-5 shrink-0 text-steel-500" />
                       <div className="min-w-0 flex-1">
                         <p className="font-bold">{j.name}{!j.is_active && ' (inactive)'}</p>
                         <p className="text-xs text-steel-500">{[j.classification, `${n} ${n === 1 ? 'person' : 'people'}`, rate?.charge_rate != null ? `$${Number(rate.charge_rate).toFixed(2)}/h charge` : null].filter(Boolean).join(' · ')}</p>

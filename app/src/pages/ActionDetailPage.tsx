@@ -143,11 +143,11 @@ export default function ActionDetailPage() {
             <ol className="max-h-96 divide-y divide-steel-100 overflow-y-auto">
               {[...data.audit].sort((x, y) => y.changed_at.localeCompare(x.changed_at)).map((e) => (
                 <li key={e.id} className="flex gap-2.5 px-4 py-2.5 text-sm">
-                  <History className="mt-0.5 h-4 w-4 shrink-0 text-steel-400" />
+                  <History className="mt-0.5 h-4 w-4 shrink-0 text-steel-500" />
                   <div className="min-w-0">
                     <p className="text-steel-800">{e.changed_by && <b>{person(e.changed_by)}: </b>}
                       {e.action === 'insert' ? 'Raised' : Object.keys(e.new_data ?? {}).filter((k) => FIELD[k]).map((k) => `${FIELD[k]} ${show(k, e.old_data?.[k])} → ${show(k, e.new_data?.[k])}`).join('; ') || 'Updated'}</p>
-                    <p className="text-xs text-steel-400">{formatDateTime(e.changed_at)}</p>
+                    <p className="text-xs text-steel-500">{formatDateTime(e.changed_at)}</p>
                   </div>
                 </li>
               ))}

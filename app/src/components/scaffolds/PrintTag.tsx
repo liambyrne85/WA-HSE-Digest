@@ -1,4 +1,5 @@
 import { clsx } from 'clsx';
+import { LOGO_LIGHT } from '../layout/bcsLogo';
 import { AlertTriangle, Download, Printer } from 'lucide-react';
 import { useState } from 'react';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -43,8 +44,9 @@ async function loadLogo(url: string | null | undefined): Promise<string | null> 
 export async function buildTag(s: Scaffold, ins: ScaffoldInspection | null, projectName: string, settings: AppSettings): Promise<TagData> {
   const live = liveStatus(s);
   return {
-    company: settings.company_name,
-    logo: await loadLogo(settings.logo_url),
+    // BCS logo 4.1 (light background). It already says BCS, so no company name is typed beside it.
+    company: '',
+    logo: await loadLogo(`data:image/svg+xml,${encodeURIComponent(LOGO_LIGHT)}`),
     scaffoldNumber: s.scaffold_number ?? '',
     project: projectName,
     location: s.location,

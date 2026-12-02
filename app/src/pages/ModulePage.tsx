@@ -146,7 +146,7 @@ export default function ModulePage({ module }: { module: WorkflowModule }) {
           )}
           <div className="mb-4 flex flex-col gap-2 sm:flex-row">
             <div className="relative flex-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-steel-400" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-steel-500" />
               <Input aria-label="Search records" className="pl-10" placeholder="Search reference or details" value={q} onChange={(e) => setQ(e.target.value)} />
             </div>
             <Select aria-label="Project" className="sm:w-64" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
@@ -178,7 +178,7 @@ export default function ModulePage({ module }: { module: WorkflowModule }) {
                         {[projectName(r.project_id), person(r.submitted_by), formatDate(r.record_date ?? r.submitted_at ?? r.created_at)].filter(Boolean).join(' · ')}
                       </p>
                     </div>
-                    <ArrowRight className="h-5 w-5 shrink-0 text-steel-400" />
+                    <ArrowRight className="h-5 w-5 shrink-0 text-steel-500" />
                   </Link>
                 </li>
               ))}
@@ -194,7 +194,7 @@ export default function ModulePage({ module }: { module: WorkflowModule }) {
             <button key={t.id} onClick={() => start(t)}
               className="flex min-h-[56px] w-full items-center justify-between gap-3 rounded-xl border-2 border-steel-200 bg-white px-4 py-2 text-left hover:border-brand-400 hover:bg-brand-50">
               <span><span className="block font-bold">{t.name}</span>{t.description && <span className="block text-xs text-steel-500">{t.description}</span>}</span>
-              <ArrowRight className="h-5 w-5 text-steel-400" />
+              <ArrowRight className="h-5 w-5 text-steel-500" />
             </button>
           ))}
         </div>

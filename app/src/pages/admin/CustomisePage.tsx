@@ -99,11 +99,11 @@ function ModulesTab() {
               <div className="flex items-center gap-4">
                 <label className="flex min-h-[44px] items-center gap-2 text-sm font-semibold">
                   <Toggle checked={m.show_in_menu} disabled={!m.enabled} onChange={(v) => void save(m, { show_in_menu: v })} label={`Show ${m.label} in the menu`} />
-                  {m.show_in_menu ? <Eye className="h-4 w-4 text-steel-500" /> : <EyeOff className="h-4 w-4 text-steel-400" />}<span className="hidden sm:inline">Menu</span>
+                  {m.show_in_menu ? <Eye className="h-4 w-4 text-steel-500" /> : <EyeOff className="h-4 w-4 text-steel-500" />}<span className="hidden sm:inline">Menu</span>
                 </label>
                 <label className="flex min-h-[44px] items-center gap-2 text-sm font-semibold">
                   <Toggle checked={m.enabled} onChange={(v) => void save(m, { enabled: v })} label={`${m.label} switched on`} />
-                  <Power className={clsx('h-4 w-4', m.enabled ? 'text-emerald-700' : 'text-steel-400')} /><span>{m.enabled ? 'On' : 'Off'}</span>
+                  <Power className={clsx('h-4 w-4', m.enabled ? 'text-emerald-700' : 'text-steel-500')} /><span>{m.enabled ? 'On' : 'Off'}</span>
                 </label>
               </div>
             </li>

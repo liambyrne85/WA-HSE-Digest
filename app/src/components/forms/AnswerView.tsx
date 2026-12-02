@@ -26,7 +26,7 @@ export function StoredImage({ value, alt, className }: { value: string; alt: str
 
 function Value({ q, v }: { q: Question; v: unknown }) {
   const empty = v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0);
-  if (empty) return <span className="text-sm italic text-steel-400">Not answered</span>;
+  if (empty) return <span className="text-sm italic text-steel-500">Not answered</span>;
   switch (q.type) {
     case 'pass_fail_na':
       return <Badge color={v === 'pass' ? 'green' : v === 'fail' ? 'red' : 'slate'}>{v === 'na' ? 'N/A' : String(v)}</Badge>;

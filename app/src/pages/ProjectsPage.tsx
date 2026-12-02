@@ -136,7 +136,7 @@ export default function ProjectsPage() {
 
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-steel-400" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-steel-500" />
           <Input aria-label="Search projects" placeholder="Search name, code, client or location" className="pl-10" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <div className="sm:w-auto [&>div]:mb-0">
@@ -202,13 +202,13 @@ export default function ProjectsPage() {
                     <td className="px-4 py-3">{p.client_name ?? '—'}</td>
                     <td className="px-4 py-3">{p.site_location ?? '—'}</td>
                     {!isContractor && (
-                      <td className="px-4 py-3 text-xs">{p.organization_ids?.length ? p.organization_ids.map(orgName).filter(Boolean).join(', ') : <span className="text-steel-400">None</span>}</td>
+                      <td className="px-4 py-3 text-xs">{p.organization_ids?.length ? p.organization_ids.map(orgName).filter(Boolean).join(', ') : <span className="text-steel-500">None</span>}</td>
                     )}
                     <td className="whitespace-nowrap px-4 py-3 text-xs text-steel-600">{formatDate(p.start_date)} → {p.end_date ? formatDate(p.end_date) : 'ongoing'}</td>
                     <td className="px-4 py-3">
                       <div className="flex flex-col items-start gap-1">
                         <Badge color={PROJECT_STATUS[p.status].color}>{PROJECT_STATUS[p.status].label}</Badge>
-                        {!p.is_active && <span className="text-[11px] font-semibold uppercase text-steel-400">Inactive</span>}
+                        {!p.is_active && <span className="text-[11px] font-semibold uppercase text-steel-500">Inactive</span>}
                       </div>
                     </td>
                     {isLeader && (

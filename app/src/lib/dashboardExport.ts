@@ -82,7 +82,7 @@ export async function exportPdf(tables: ExportTable[], counts: { label: string; 
   const colour: [number, number, number] = brand.length === 3 && brand.every((n) => !Number.isNaN(n)) ? [brand[0]!, brand[1]!, brand[2]!] : [30, 64, 120];
   doc.setFontSize(18); doc.text(title, 14, 16);
   doc.setFontSize(10); doc.setTextColor(90); doc.text(subtitle, 14, 23);
-  doc.text(`Printed ${formatDateTime(new Date().toISOString())} (Perth)`, 283, 16, { align: 'right' });
+  doc.text(`Printed ${formatDateTime(new Date().toISOString())} (WA time)`, 283, 16, { align: 'right' });
   doc.setTextColor(0);
   autoTable(doc, {
     startY: 28, head: [counts.map((c) => c.label)], body: [counts.map((c) => c.value)],

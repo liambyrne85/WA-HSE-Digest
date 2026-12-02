@@ -43,7 +43,7 @@ export function ActionRow({ a, people, showSource }: { a: Action; people: Direct
           </p>
         </div>
         <ActionStatusBadge a={a} />
-        <ArrowRight className="h-4 w-4 shrink-0 text-steel-400" />
+        <ArrowRight className="h-4 w-4 shrink-0 text-steel-500" />
       </Link>
     </li>
   );
