@@ -394,6 +394,7 @@ export function buildDemoSeed(): DemoDb {
       { key: 'ticket_types', name: 'Tickets & Licences', description: 'High-risk work licences, inductions, training', visible_to_contractors: true, is_system: true },
       { key: 'cost_codes', name: 'Cost Codes', description: 'Commercial cost codes (internal only)', visible_to_contractors: false, is_system: true },
       { key: 'vehicle_types', name: 'Vehicle Types', description: 'Types used in the vehicle register', visible_to_contractors: true, is_system: true },
+      { key: 'critical_risks', name: 'Critical Risks', description: 'BCS critical risks BCS-CR-01 to 08', visible_to_contractors: true, is_system: true },
       { key: 'leadership_activities', name: 'Field Leadership Activities', description: 'Activity types for field leadership records', visible_to_contractors: true, is_system: true },
     ],
     lookupValues: [
@@ -401,6 +402,7 @@ export function buildDemoSeed(): DemoDb {
         .map((v, i) => ({ ...v, metadata: { category: ['near_miss', 'injury', 'injury', 'injury', 'property_damage', 'vehicle_plant', 'environmental', 'hazard', 'observation'][i] } })),
       ...lv('vehicle_types', ['Ute', 'Light Vehicle', 'Truck', 'HIAB Truck', 'Trailer', 'Bus', 'Forklift', 'EWP']),
       ...lv('leadership_activities', ['Site safety walk', 'Safety interaction / conversation', 'Toolbox talk', 'Pre-start meeting', 'Scaffold inspection observation', 'Critical risk control verification', 'Audit']),
+      ...lv('critical_risks', ['Falls from Height', 'Temporary Structural Collapse', 'Dropped or Uncontrolled Objects', 'Electricity', 'Vehicles and Mobile Plant', 'Confined Spaces', 'Heat Illness', 'Isolation and Unexpected Plant Start-up'], ['BCS-CR-01', 'BCS-CR-02', 'BCS-CR-03', 'BCS-CR-04', 'BCS-CR-05', 'BCS-CR-06', 'BCS-CR-07', 'BCS-CR-08']),
       ...lv('severity_levels', ['Low', 'Medium', 'High', 'Critical'], ['L', 'M', 'H', 'C']),
       ...lv('plant_categories', ['Excavator', 'Wheel Loader', 'Dozer', 'Grader', 'Roller / Compactor', 'Water Cart', 'Light Vehicle', 'Elevating Work Platform', 'Crane'], ['EX', 'WL', 'DZ', 'GR', 'RC', 'WC', 'LV', 'EWP', 'CR']),
       ...lv('hazard_categories', ['Working at Heights', 'Mobile Plant Interaction', 'Excavation / Trenching', 'Underground Services', 'Manual Handling', 'Heat Stress / Fatigue', 'Confined Space', 'Electrical']),
@@ -557,7 +559,7 @@ export function buildDemoSeed(): DemoDb {
     approvals: [],
     events: [],
     counters: {},
-    settings: { company_name: 'BCS', primary_color: '#1b1f24', accent_color: '#ff5f1f', dark_color: '#1b1f24', logo_url: null, scaffold_min_licence: 'Basic',
+    settings: { company_name: 'BCS GRIT', primary_color: '#1b1f24', accent_color: '#ff5f1f', dark_color: '#1b1f24', logo_url: null, scaffold_min_licence: 'Basic',
       home_tiles: {}, action_due_days: 7, investigation_due_days: 14, defect_due_days: 7 },
   };
 }

@@ -3,7 +3,7 @@
 import type { AppSettings } from './types';
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  company_name: 'BCS',
+  company_name: 'BCS GRIT',
   primary_color: '#1b1f24',
   accent_color: '#ff5f1f',
   dark_color: '#1b1f24',

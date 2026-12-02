@@ -9,15 +9,15 @@ import { useConfirm } from '../../contexts/ConfirmContext';
 import { ROLE_COLOR, ROLE_LABEL, formatDate } from '../../lib/labels';
 import type { Notification } from '../../lib/types';
 import { Avatar, Badge } from '../ui';
-import { BrandLockup } from './BrandMark';
+import { AppLockup } from './BrandMark';
 import { navFor, SECTION_LABEL, type NavItem } from './nav';
 import { quickActionsFor, tileClass } from './quickActions';
 import { useTheme } from '../../contexts/ThemeContext';
 
 function Brand({ dark = true }: { dark?: boolean }) {
   return (
-    <Link to="/" aria-label="Home">
-      <BrandLockup dark={dark} size="sm" />
+    <Link to="/" aria-label="BCS GRIT home">
+      <AppLockup dark={dark} size="sm" />
     </Link>
   );
 }

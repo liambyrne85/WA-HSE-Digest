@@ -19,7 +19,7 @@ export default function BrandingPage() {
 
   const dirty = JSON.stringify(form) !== JSON.stringify(settings);
   const save = async () => {
-    if (!form.company_name.trim()) return setError('Company name is required');
+    if (!form.company_name.trim()) return setError('Enter the app name, for example BCS GRIT.');
     setBusy(true);
     setError(null);
     try {
@@ -39,8 +39,8 @@ export default function BrandingPage() {
       {error && <ErrorBanner message={error} />}
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="space-y-5">
-          <Card title="Company">
-            <Field label="Name" required hint="Shown in page titles and emails. The brand name is BCS."><Input value={form.company_name} onChange={(e) => setForm({ ...form, company_name: e.target.value })} /></Field>
+          <Card title="App name">
+            <Field label="Name" required hint="The app name, shown in page titles and emails. Keep BCS at the front."><Input value={form.company_name} onChange={(e) => setForm({ ...form, company_name: e.target.value })} /></Field>
           </Card>
           <Card title="Emails">
             <p className="mb-3 text-sm text-steel-600">Actions, investigation reviews and workflow notifications are emailed as well as shown in the app.</p>

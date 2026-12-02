@@ -30,7 +30,7 @@ Deno.serve(async (req) => {
   // Not set up yet: leave everything queued so nothing is lost.
   if (!key || !from) return json(503, { error: "Email not configured (RESEND_API_KEY and the sender address)" });
 
-  const company = (settings?.company_name as string | null) || "BCS";
+  const company = (settings?.company_name as string | null) || "BCS GRIT";
   // BCS brand kit: Graphite text and button, one thin Signal Orange rule, square corners, Archivo with Arial fallback.
   const GRAPHITE = "#1B1F24", STEEL = "#5F6873", ORANGE = "#FF5F1F", LINE = "#DADDE1";
   const LEGAL = "Byrne Contracting Services Pty Ltd (BCS) · ACN 704 309 517 · Western Australia";

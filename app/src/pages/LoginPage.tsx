@@ -1,10 +1,13 @@
 import { KeyRound, Mail, RotateCcw, UserPlus } from 'lucide-react';
-import { BrandLockup, ContactLine, LEGAL_LINE } from '../components/layout/BrandMark';
+import { AppLockup, ContactLine, LEGAL_LINE } from '../components/layout/BrandMark';
 import { useState } from 'react';
 import { Badge, Button, Field, Input } from '../components/ui';
 import { api } from '../lib/api';
 import { ROLE_COLOR, ROLE_LABEL } from '../lib/labels';
 import { errMsg } from '../lib/useAsync';
+
+/** The BCS GRIT values, word for word from the brand kit. */
+const GRIT = [['G', 'et it done right'], ['R', 'espect the risk'], ['I', 'ntegrity in action'], ['T', 'ake care']] as const;
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -48,12 +51,12 @@ export default function LoginPage() {
       {/* Hero */}
       <div className="relative flex flex-col justify-between overflow-hidden bg-steel-900 px-6 py-8 text-white lg:w-[46%] lg:px-12 lg:py-12">
         <div className="relative">
-          <BrandLockup size="lg" />
+          <AppLockup size="lg" />
         </div>
         <div className="relative mt-8 lg:mt-0">
           <span className="bcs-rule" aria-hidden="true" />
-          <h1 className="text-4xl leading-[1.05] text-white sm:text-5xl">
-            Capability.<br />Leadership.<br />Delivery.
+          <h1 className="text-3xl leading-[1.1] text-white sm:text-4xl">
+            {GRIT.map(([first, rest]) => <span key={first} className="block"><span className="text-hivis-500">{first}</span>{rest}</span>)}
           </h1>
           <p className="mt-4 max-w-md text-steel-300">
             Scaffolders, riggers, doggers, crane operators and site leaders on WA resources and construction sites. Crews, safety records, scaffolds and plant in one app.

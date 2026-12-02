@@ -17,6 +17,22 @@ export function BrandLockup({ dark = true, size = 'md' }: { dark?: boolean; size
   return <span className={clsx('inline-block shrink-0', svgBox, h)} dangerouslySetInnerHTML={{ __html: dark ? LOGO_DARK : LOGO_LIGHT }} />;
 }
 
+/** The app's name. The brand is BCS; GRIT is the app, named after the BCS values. */
+export const APP_NAME = 'BCS GRIT';
+
+/** BCS logo with the app name beside it, split by a rule so "GRIT" never reads as part of the logo. */
+export function AppLockup({ dark = true, size = 'md' }: { dark?: boolean; size?: 'sm' | 'md' | 'lg' }) {
+  const text = size === 'lg' ? 'text-3xl' : size === 'sm' ? 'text-lg' : 'text-xl';
+  const rule = size === 'lg' ? 'h-12' : 'h-7';
+  return (
+    <span className="inline-flex items-center gap-3">
+      <BrandLockup dark={dark} size={size} />
+      <span aria-hidden="true" className={clsx('w-px', rule, dark ? 'bg-steel-300' : 'bg-steel-700')} />
+      <span className={clsx('font-display uppercase leading-none tracking-[0.04em]', text, dark ? 'text-white' : 'text-steel-900')}>GRIT</span>
+    </span>
+  );
+}
+
 /** Legal line for fine print (footer, sign-in page, public pages). */
 export const LEGAL_LINE = `© ${new Date().getFullYear()} Byrne Contracting Services Pty Ltd (BCS) · ACN 704 309 517 · Western Australia`;
 
