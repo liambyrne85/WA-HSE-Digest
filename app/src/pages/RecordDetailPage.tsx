@@ -16,7 +16,7 @@ import { RecordChips, StatusBadge } from './ModulePage';
 
 export default function RecordDetailPage() {
   const { id } = useParams();
-  const { profile, isLeader, isProjectLead, role } = useAuth();
+  const { profile, level, role } = useAuth();
   const toast = useToast();
   const confirm = useConfirm();
   const nav = useNavigate();
@@ -49,8 +49,10 @@ export default function RecordDetailPage() {
   const project = data.projects.find((p) => p.id === r.project_id);
   const org = data.orgs.find((o) => o.id === r.organization_id);
   const isOwner = r.submitted_by === profile?.id;
+  const isLeader = level(r.module) >= 4;
+  const isProjectLead = level('investigation') >= 3;
   const canEdit = isLeader || (isOwner && ['draft', 'rejected', 'returned'].includes(r.status));
-  const canDecide = (a: RecordApproval) => a.status === 'pending' && (isLeader || a.approver_role === role);
+  const canDecide = (a: RecordApproval) => a.status === 'pending' && level('approvals') >= 2 && (isLeader || a.approver_role === role);
   const label = (k: string | null) => (k === 'draft' ? 'Draft' : statuses.find((s) => s.key === k)?.label ?? k ?? '');
   const currentIdx = statuses.findIndex((s) => s.key === r.status);
 
@@ -147,7 +149,7 @@ export default function RecordDetailPage() {
           <AnswerView schema={version.schema} answers={r.answers} />
 
           {['safety_event', 'audit', 'field_leadership'].includes(r.module) && r.status !== 'draft' && (
-            <ActionsPanel submissionId={r.id} projectId={r.project_id} canRaise />
+            <ActionsPanel submissionId={r.id} projectId={r.project_id} canRaise={level('action') >= 2} />
           )}
         </div>
 

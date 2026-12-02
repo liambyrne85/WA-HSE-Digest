@@ -5,19 +5,23 @@ import { Link, useSearchParams } from 'react-router-dom';
 import {
   Badge, Button, Checkbox, EmptyState, ErrorBanner, Field, Input, Modal, PageHeader, Select, Spinner, Textarea,
 } from '../components/ui';
+import { CustomFieldsEditor, CustomFieldsView, missingRequired, useCustomFields } from '../components/custom/CustomFields';
 import { useAuth } from '../contexts/AuthContext';
 import { useConfirm } from '../contexts/ConfirmContext';
 import { useToast } from '../contexts/ToastContext';
 import { api } from '../lib/api';
-import { addDays, formatDate, perthToday } from '../lib/labels';
+import { addDays, builtInStatus, formatDate, perthToday } from '../lib/labels';
 import type { Vehicle } from '../lib/types';
 import { errMsg, useAsync } from '../lib/useAsync';
 
 /** Vehicle & plant register: who can see it follows the vehicle's project (enforced in the database). */
 export default function VehiclesPage() {
-  const { isLeader, isProjectLead } = useAuth();
+  const { level, moduleLabel } = useAuth();
+  const isLeader = level('vehicle') >= 4;
+  const isProjectLead = level('vehicle') === 3;
   const toast = useToast();
   const confirm = useConfirm();
+  const cf = useCustomFields('vehicle');
   const [params, setParams] = useSearchParams();
   const [q, setQ] = useState('');
   const [projectId, setProjectId] = useState('');
@@ -69,7 +73,7 @@ export default function VehiclesPage() {
 
   return (
     <div>
-      <PageHeader eyebrow="Fleet" title="Vehicles & Plant"
+      <PageHeader eyebrow="Fleet" title={moduleLabel('vehicle')}
         subtitle={`${data.vehicles.length} in the register${outCount ? ` · ${outCount} out of service` : ''}`}
         actions={isLeader && <Button icon={<Plus className="h-5 w-5" />} onClick={() => setEditing({ is_active: true, daily_prestart_required: true, status: 'in_service' })}>Add vehicle</Button>} />
 
@@ -107,7 +111,7 @@ export default function VehiclesPage() {
                       <p className="font-display text-2xl font-bold leading-tight">{v.fleet_number}</p>
                       <p className="truncate text-sm text-steel-600">{[v.rego, v.vehicle_type].filter(Boolean).join(' · ') || '—'}</p>
                     </div>
-                    {out ? <Badge color="red">Out of service</Badge> : !v.is_active ? <Badge color="slate">Inactive</Badge> : <Badge color="green">In service</Badge>}
+                    {out ? <VStatus k="out_of_service" /> : !v.is_active ? <Badge color="slate">Inactive</Badge> : <VStatus k="in_service" />}
                   </div>
                   <p className="mt-2 truncate text-xs text-steel-500">{projName(v.project_id)}{personName(v.operator_id) ? ` · ${personName(v.operator_id)}` : ''}</p>
                   {out && <p className="mt-2 flex items-start gap-1.5 text-sm font-semibold text-red-700"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{v.out_of_service_reason ?? 'Tagged out'}</p>}
@@ -147,10 +151,11 @@ export default function VehiclesPage() {
             <Item k="Project" v={projName(focused.project_id)} />
             <Item k="Usual operator" v={personName(focused.operator_id)} />
             <Item k="Daily pre-start" v={focused.daily_prestart_required ? 'Required' : 'Not required'} />
-            <Item k="Status" v={focused.status === 'out_of_service' ? `Out of service since ${formatDate(focused.out_of_service_at)}` : 'In service'} />
+            <Item k="Status" v={focused.status === 'out_of_service' ? `${vLabel('out_of_service')} since ${formatDate(focused.out_of_service_at)}` : vLabel('in_service')} />
             {focused.out_of_service_reason && <Item k="Reason" v={focused.out_of_service_reason} />}
             {focused.notes && <div className="col-span-2"><Item k="Notes" v={focused.notes} /></div>}
           </dl>
+          <CustomFieldsView fields={cf.fields} values={focused.custom} className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-steel-100 pt-3 text-sm" />
           {focused.out_of_service_record_id && (
             <Link className="mt-3 inline-block font-semibold text-brand-700 hover:underline" to={`/records/${focused.out_of_service_record_id}`}>Open the pre-start that tagged it out</Link>
           )}
@@ -195,19 +200,24 @@ function VehicleModal({ v, data, onClose, onSaved }: {
   v: Partial<Vehicle>; data: { projects: { id: string; name: string; code: string | null }[]; people: { id: string; full_name: string }[]; types: { label: string }[] };
   onClose: () => void; onSaved: () => void;
 }) {
-  const { isLeader } = useAuth();
+  const { level } = useAuth();
+  const isLeader = level('vehicle') >= 4;
   const toast = useToast();
+  const cf = useCustomFields('vehicle');
   const [f, setF] = useState<Partial<Vehicle>>(v);
   const [busy, setBusy] = useState(false);
   const set = (p: Partial<Vehicle>) => setF((x) => ({ ...x, ...p }));
   const save = async () => {
     if (!f.fleet_number?.trim()) { toast('Fleet number is required', 'error'); return; }
+    const missing = missingRequired(cf.fields, f.custom);
+    if (missing.length) { toast(`Fill in ${missing.join(', ')}`, 'error'); return; }
     setBusy(true);
     try {
       await api.saveVehicle({
         ...(f.id ? { id: f.id } : {}), fleet_number: f.fleet_number.trim(), rego: f.rego?.trim() || null, vehicle_type: f.vehicle_type || null,
         ...(isLeader || !f.id ? { project_id: f.project_id || null } : {}), operator_id: f.operator_id || null,
         is_active: f.is_active ?? true, daily_prestart_required: f.daily_prestart_required ?? true, notes: f.notes || null,
+        ...(cf.fields.length ? { custom: f.custom ?? {} } : {}),
       });
       toast(f.id ? 'Vehicle updated' : 'Vehicle added');
       onSaved();
@@ -244,6 +254,14 @@ function VehicleModal({ v, data, onClose, onSaved }: {
         <Checkbox label="Active" description="Inactive vehicles can't be picked for pre-starts" checked={f.is_active ?? true} onChange={(x) => set({ is_active: x })} />
       </div>
       <Field label="Notes"><Textarea className="min-h-[64px]" value={f.notes ?? ''} onChange={(e) => set({ notes: e.target.value })} /></Field>
+      <CustomFieldsEditor fields={cf.fields} lists={cf.lists} values={f.custom ?? {}} onChange={(c) => set({ custom: c })} />
     </Modal>
   );
+}
+
+const V_DEFAULT = { in_service: { label: 'In service', color: 'green' }, out_of_service: { label: 'Out of service', color: 'red' } } as const;
+const vLabel = (k: keyof typeof V_DEFAULT) => builtInStatus('vehicle', k, V_DEFAULT[k]).label;
+function VStatus({ k }: { k: keyof typeof V_DEFAULT }) {
+  const st = builtInStatus('vehicle', k, V_DEFAULT[k]);
+  return <Badge color={st.color}>{st.label}</Badge>;
 }

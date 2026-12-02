@@ -5,6 +5,7 @@ import type {
   PublicScaffoldResult, TagPrint,
   Scaffold, ScaffoldChecklist, ChecklistSection, ScaffoldDefect, ScaffoldInspection, ScaffoldInspectionInput, LicenceClass,
   WorkflowModule, WorkflowPipeline, WorkflowRule, WorkflowTrigger, RecordApproval, RecordEvent, RecordRow,
+  AppModule, AccessProfile, CustomField, CustomEntity, ModuleLevels,
 } from '../types';
 
 export interface RecordInput {
@@ -218,6 +219,22 @@ export interface Api {
   publishScaffoldChecklist(sections: ChecklistSection[], changeNote?: string): Promise<ScaffoldChecklist>;
   /** can the signed-in user sign off inspections, and with which licence class */
   myInspectorStatus(): Promise<{ ok: boolean; licenceClass: LicenceClass | null; reason?: string }>;
+
+  // customisation
+  /** every module with its name, order and on/off switch */
+  listModules(): Promise<AppModule[]>;
+  /** Admin: rename, reorder, hide from the menu or switch off */
+  saveModule(m: Pick<AppModule, 'key'> & Partial<AppModule>): Promise<AppModule>;
+  /** the signed-in person's level in every module */
+  myModuleLevels(): Promise<ModuleLevels>;
+  listAccessProfiles(): Promise<AccessProfile[]>;
+  /** Admin: create or edit a profile; archive with archived_at (never delete) */
+  saveAccessProfile(p: Partial<AccessProfile>): Promise<AccessProfile>;
+  listCustomFields(entity?: CustomEntity): Promise<CustomField[]>;
+  /** Admin/HSET: create or edit (archive with archived_at); the key never changes */
+  saveCustomField(f: Partial<CustomField>): Promise<CustomField>;
+  /** Admin/HSET: run the due soon / overdue / expiring checks now; returns alerts sent */
+  runScheduledWorkflows(): Promise<number>;
 
   // branding
   getSettings(): Promise<AppSettings>;

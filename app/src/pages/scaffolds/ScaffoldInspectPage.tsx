@@ -6,6 +6,7 @@ import { PhotoInput, SignaturePad } from '../../components/forms/FormRenderer';
 import { getPosition } from '../../components/scaffolds/shared';
 import { Button, Card, ErrorBanner, Field, Input, Select, Spinner, Textarea } from '../../components/ui';
 import { useAuth } from '../../contexts/AuthContext';
+import { useTheme } from '../../contexts/ThemeContext';
 import { useToast } from '../../contexts/ToastContext';
 import { api } from '../../lib/api';
 import { newId } from '../../lib/id';
@@ -40,6 +41,7 @@ export default function ScaffoldInspectPage() {
   const { id } = useParams();
   const { profile } = useAuth();
   const toast = useToast();
+  const defectDays = useTheme().settings.defect_due_days ?? 7;
   const nav = useNavigate();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [open, setOpen] = useState<Record<string, boolean>>({});
@@ -192,7 +194,7 @@ export default function ScaffoldInspectPage() {
                             </Select>
                           </Field>
                           <Field label="Fix by">
-                            <Input type="date" min={perthToday()} value={a.defect_due ?? addDays(perthToday(), 7)} onChange={(e) => setItem(it.id, { defect_due: e.target.value || undefined })} />
+                            <Input type="date" min={perthToday()} value={a.defect_due ?? addDays(perthToday(), defectDays)} onChange={(e) => setItem(it.id, { defect_due: e.target.value || undefined })} />
                           </Field>
                         </div>
                       )}

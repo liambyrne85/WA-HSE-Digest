@@ -6,6 +6,7 @@ import type {
   AppSettings, AuditEntry, DirectoryEntry, Investigation, LeadershipTarget, Vehicle, ProjectMember, RecordApproval, RecordRow, FormTemplate, FormTemplateVersion, Invitation, JobRole, JobRoleRate, LookupList, LookupValue,
   Notification, Organization, Profile, Project, WorkerTicket, WorkflowPipeline, WorkflowRule,
   Action, LicenceClass, PublicScaffoldResult, PublicScaffoldView, Scaffold, TagPrint, ScaffoldChecklist, ScaffoldDefect, ScaffoldInspection,
+  AppModule, AccessProfile, CustomField, ModuleLevels,
 } from '../types';
 import { newId } from '../id';
 
@@ -451,13 +452,13 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
         const existing = unwrap(await sb.from('actions').select('*').eq('id', input.id).maybeSingle()) as Action | null;
         if (existing) return existing; // an earlier (offline) attempt already got through
       }
-      const { id, submission_id, investigation_id, title, description, priority, assignee_id, due_date } = input;
+      const { id, submission_id, investigation_id, title, description, priority, assignee_id, due_date, custom } = input;
       return unwrap(await sb.from('actions').insert({ id: id ?? newId(), submission_id: submission_id ?? null, investigation_id: investigation_id ?? null,
-        title, description, priority, assignee_id, due_date }).select().single()) as Action;
+        title, description, priority, assignee_id, due_date, custom: custom ?? {} }).select().single()) as Action;
     },
     async updateAction(id, patch) {
-      const { title, description, priority, assignee_id, due_date, status, status_note } = patch;
-      const row = Object.fromEntries(Object.entries({ title, description, priority, assignee_id, due_date, status, status_note }).filter(([, v]) => v !== undefined));
+      const { title, description, priority, assignee_id, due_date, status, status_note, custom } = patch;
+      const row = Object.fromEntries(Object.entries({ title, description, priority, assignee_id, due_date, status, status_note, custom }).filter(([, v]) => v !== undefined));
       return unwrap(await sb.from('actions').update(row).eq('id', id).select().single()) as Action;
     },
     async closeAction(input) {
@@ -553,6 +554,38 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
       return { ok: false, licenceClass, reason };
     },
 
+    async listModules() {
+      return unwrap(await sb.from('app_modules').select('*').order('sort_order')) as AppModule[];
+    },
+    async saveModule(m) {
+      const me = await uid();
+      const { key, ...row } = m;
+      return unwrap(await sb.from('app_modules').update({ ...row, updated_by: me }).eq('key', key).select().single()) as AppModule;
+    },
+    async myModuleLevels() {
+      return (unwrap(await sb.rpc('my_module_levels')) ?? {}) as ModuleLevels;
+    },
+    async listAccessProfiles() {
+      return unwrap(await sb.from('access_profiles').select('*').order('base_role', { nullsFirst: false }).order('name')) as AccessProfile[];
+    },
+    async saveAccessProfile(p) {
+      const { id, base_role: _b, ...row } = p;
+      const q = id ? sb.from('access_profiles').update(row).eq('id', id) : sb.from('access_profiles').insert(row);
+      return unwrap(await q.select().single()) as AccessProfile;
+    },
+    async listCustomFields(entity) {
+      let q = sb.from('custom_fields').select('*').order('sort_order').order('label');
+      if (entity) q = q.eq('entity', entity);
+      return unwrap(await q) as CustomField[];
+    },
+    async saveCustomField(f) {
+      const { id, ...row } = f;
+      const q = id ? sb.from('custom_fields').update(row).eq('id', id) : sb.from('custom_fields').insert(row);
+      return unwrap(await q.select().single()) as CustomField;
+    },
+    async runScheduledWorkflows() {
+      return (unwrap(await sb.rpc('run_scheduled_workflows')) ?? 0) as number;
+    },
     async getSettings() {
       return unwrap(await sb.from('app_settings').select('*').eq('id', 1).single()) as AppSettings;
     },

@@ -65,7 +65,7 @@ function TicketModal({ initial, workers, ticketTypes, onClose, onSaved }: {
 }
 
 export default function TrainingPage() {
-  const { profile, isLeader, isContractor } = useAuth();
+  const { profile, isLeader, isContractor, moduleLabel } = useAuth();
   const toast = useToast();
   const confirm = useConfirm();
   const [filter, setFilter] = useState<Filter>('all');
@@ -93,7 +93,7 @@ export default function TrainingPage() {
     try { await api.archiveTicket(t.id); toast('Archived'); void reload(); } catch (e) { toast(errMsg(e), 'error'); }
   };
 
-  const title = scope === 'me' ? 'My Training' : scope === 'crew' ? 'Crew & Tickets' : 'Training & Tickets';
+  const title = scope === 'me' ? 'My Training' : scope === 'crew' ? 'Crew & Tickets' : moduleLabel('training');
   const subtitle = scope === 'me' ? 'Your tickets, licences and inductions. Only you and Leaders can see these.'
     : scope === 'crew' ? "Your crew's tickets. Other companies can't see these." : 'Every worker\'s tickets across the internal team and contractors.';
 

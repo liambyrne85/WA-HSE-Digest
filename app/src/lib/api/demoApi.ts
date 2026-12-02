@@ -5,6 +5,7 @@ import { addDays, perthToday } from '../labels';
 import { bestScaffoldLicence, checklistItems, failedCount, inspectionProblem, licenceRank, liveStatus, nextDueFor } from '../scaffoldLogic';
 import type {
   Action, ActionInput, PublicScaffoldView, TagPrint, FormTemplate, FormTemplateVersion, Investigation, Scaffold, ScaffoldDefect, ScaffoldInspection, ScaffoldInspectionInput, LicenceClass, Profile, ProjectMember, RecordApproval, RecordRow, Vehicle, WorkflowModule, WorkflowRule, WorkflowTrigger,
+  AccessLevel, AppRole, ModuleKey, ModuleLevels, WorkerTicket, AppModule, AccessProfile, CustomEntity, CustomField,
 } from '../types';
 
 /**
@@ -12,7 +13,7 @@ import type {
  * policies so each role sees what it would see in production. It is NOT a
  * security boundary — production access control lives in Postgres RLS.
  */
-const DB_KEY = 'fieldops-demo-db-v8';
+const DB_KEY = 'fieldops-demo-db-v9';
 const SESSION_KEY = 'fieldops-demo-session';
 
 // A tiny signature image for the seeded inspections.
@@ -36,34 +37,51 @@ function save(db: DemoDb) {
   try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch { /* ignore */ }
 }
 
+/** Extra condition on any trigger; no field = holds. Mirrors workflow_condition_holds(). */
+export function conditionHolds(cfg: WorkflowRule['trigger_config'], record: Record<string, unknown>) {
+  if (!cfg?.field) return true;
+  const actual = record[cfg.field];
+  const op = cfg.operator ?? 'eq';
+  if (op === 'empty') return actual === undefined || actual === null || actual === '';
+  if (op === 'not_empty') return !(actual === undefined || actual === null || actual === '');
+  if (actual === undefined || actual === null) return false;
+  const a = String(actual).toLowerCase();
+  const v = String(cfg.value ?? '').toLowerCase();
+  const num = (x: string) => (/^-?[0-9.]+$/.test(x) ? Number(x) : NaN);
+  switch (op) {
+    case 'eq': return a === v;
+    case 'neq': return a !== v;
+    case 'in': return v.split(',').map((x) => x.trim()).includes(a);
+    case 'contains': return a.includes(v);
+    case 'gt': return num(a) > num(v);
+    case 'gte': return num(a) >= num(v);
+    case 'lt': return num(a) < num(v);
+    case 'lte': return num(a) <= num(v);
+    default: return false;
+  }
+}
+
+/** Mirrors workflow_rule_matches(). */
 export function ruleMatches(r: WorkflowRule, event: WorkflowTrigger, record: Record<string, unknown>, old?: Record<string, unknown>) {
   if (r.trigger_event !== event) return false;
   const cfg = r.trigger_config ?? {};
   if (event === 'status_changed') {
     if (cfg.to_status && String(record.status ?? '') !== cfg.to_status) return false;
     if (cfg.from_status && String(old?.status ?? '') !== cfg.from_status) return false;
-    return true;
+    return conditionHolds(cfg, record);
   }
   if (event === 'field_condition') {
-    if (!cfg.field) return false;
-    const actual = record[cfg.field];
-    if (actual === undefined || actual === null) return false;
-    const a = String(actual).toLowerCase();
-    const v = String(cfg.value ?? '').toLowerCase();
-    const num = (x: string) => (/^-?[0-9.]+$/.test(x) ? Number(x) : NaN);
-    switch (cfg.operator ?? 'eq') {
-      case 'eq': return a === v;
-      case 'neq': return a !== v;
-      case 'in': return v.split(',').map((s) => s.trim()).includes(a);
-      case 'contains': return a.includes(v);
-      case 'gt': return num(a) > num(v);
-      case 'gte': return num(a) >= num(v);
-      case 'lt': return num(a) < num(v);
-      case 'lte': return num(a) <= num(v);
-      default: return false;
-    }
+    if (!cfg.field || !conditionHolds(cfg, record)) return false;
+    return !old || !conditionHolds(cfg, old);
   }
-  return true;
+  return conditionHolds(cfg, record);
+}
+
+/** Built-in levels per role (mirrors role_default_level()). */
+export function roleDefaultLevel(role: AppRole, module: ModuleKey): AccessLevel {
+  if (role === 'admin' || role === 'hset') return 4;
+  if (role === 'project_manager' || role === 'supervisor') return 3;
+  return ['investigation', 'field_leadership', 'audit', 'people', 'approvals'].includes(module) ? 0 : 2;
 }
 
 export function createDemoApi(): Api {
@@ -109,6 +127,21 @@ export function createDemoApi(): Api {
   const requireAdmin = () => {
     if (!isAdmin()) throw new Error('Permission denied: Admin only');
   };
+  // ---- access levels (mirror module_level() in *_customise.sql) ------------
+  const levelFor = (p: Profile | undefined, m: ModuleKey): AccessLevel => {
+    if (!p?.is_active) return 0;
+    if (p.role === 'admin') return 4;
+    if (db.modules.find((x) => x.key === m)?.enabled === false) return 0;
+    const prof = db.accessProfiles.find((x) => x.id === p.access_profile_id && !x.archived_at);
+    const base = db.accessProfiles.find((x) => x.base_role === p.role);
+    const v = p.access_overrides?.[m] ?? prof?.levels[m] ?? base?.levels[m] ?? roleDefaultLevel(p.role, m);
+    return Math.max(0, Math.min(4, v)) as AccessLevel;
+  };
+  const lv = (m: ModuleKey) => levelFor(me(), m);
+  const full = (m: ModuleKey) => lv(m) >= 4;
+  const manage = (m: ModuleKey) => lv(m) >= 3;
+  const validLevels = (l: unknown) => !!l && typeof l === 'object' && !Array.isArray(l)
+    && Object.entries(l as Record<string, unknown>).every(([k, v]) => db.modules.some((m) => m.key === k) && Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 4);
   const openOn = (mb: ProjectMember, day = today()) => mb.start_date <= day && (!mb.end_date || mb.end_date >= day);
   const projectIdsFor = (p?: Profile) => {
     if (!p?.is_active) return [] as string[];
@@ -157,8 +190,8 @@ export function createDemoApi(): Api {
   const canSee = (r: RecordRow) => {
     const m = me();
     if (!m) return false;
-    return isLeader() || r.submitted_by === m.id
-      || (isProjectLead() && !!r.project_id && myProjectIds().includes(r.project_id)
+    return full(r.module) || (r.submitted_by === m.id && lv(r.module) >= 1)
+      || (manage(r.module) && !!r.project_id && myProjectIds().includes(r.project_id)
           && (isInternal() || r.organization_id === m.organization_id));
   };
   const logEvent = (submission_id: string, kind: 'created' | 'status' | 'approval_requested' | 'approval' | 'comment',
@@ -166,30 +199,104 @@ export function createDemoApi(): Api {
     db.events.push({ id: uuid(), submission_id, kind, from_status: extra.from_status ?? null, to_status: extra.to_status ?? null,
       body: extra.body ?? null, actor: extra.actor === undefined ? session?.userId ?? null : extra.actor, created_at: nowIso() });
   };
-  const runRules = (module: WorkflowModule, event: WorkflowTrigger, rec: Record<string, unknown>, old?: Record<string, unknown>) => {
+  // ---- workflow rules (mirror *_workflow_everywhere.sql) -------------------
+  const fmtMsg = (text: string, rec: Record<string, unknown>) => text.replace(/\{([a-z_]+)\}/g, (_m, k: string) => {
+    const v = rec[k];
+    if (v === undefined || v === null) return '';
+    return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v.split('-').reverse().join('/') : String(v);
+  });
+  const fireRule = (r: WorkflowRule, rec: Record<string, unknown>) => {
     const recId = rec.id as string | undefined;
-    for (const r of [...db.rules].filter((x) => x.module === module && x.trigger_event === event && x.is_enabled).sort((a, b) => a.priority - b.priority)) {
-      if (!ruleMatches(r, event, rec, old)) continue;
-      if (recId && r.approval_chain.length && !db.approvals.some((a) => a.submission_id === recId && a.rule_id === r.id && ['waiting', 'pending'].includes(a.status))) {
-        const first = Math.min(...r.approval_chain.map((s) => s.step));
-        for (const s of r.approval_chain) {
-          db.approvals.push({ id: uuid(), submission_id: recId, rule_id: r.id, step: s.step, approver_role: s.role, job_role_id: s.job_role_id ?? null,
-            status: s.step === first ? 'pending' : 'waiting', due_at: s.step === first && s.sla_hours ? new Date(Date.now() + s.sla_hours * 36e5).toISOString() : null,
-            decided_by: null, decided_at: null, comment: null, created_at: nowIso() });
-        }
-        logEvent(recId, 'approval_requested', { body: r.name, actor: null });
+    if (recId && r.approval_chain.length && db.records.some((x) => x.id === recId)
+      && !db.approvals.some((a) => a.submission_id === recId && a.rule_id === r.id && ['waiting', 'pending'].includes(a.status))) {
+      const first = Math.min(...r.approval_chain.map((st) => st.step));
+      for (const st of r.approval_chain) {
+        db.approvals.push({ id: uuid(), submission_id: recId, rule_id: r.id, step: st.step, approver_role: st.role, job_role_id: st.job_role_id ?? null,
+          status: st.step === first ? 'pending' : 'waiting', due_at: st.step === first && st.sla_hours ? new Date(Date.now() + st.sla_hours * 36e5).toISOString() : null,
+          decided_by: null, decided_at: null, comment: null, created_at: nowIso() });
       }
-      for (const a of r.actions) {
-        if (a.type !== 'in_app') continue;
-        const msg = `${rec.reference ? `${rec.reference}: ` : ''}${a.message || r.name}`;
-        const targets = db.profiles.filter((p) => p.is_active && a.recipients.some((rc) =>
-          (rc.startsWith('role:') && p.role === rc.slice(5) && personSeesProjectRecord(p, (rec.project_id as string) ?? null, (rec.organization_id as string) ?? null))
-          || (rc === 'submitter' && p.id === rec.submitted_by)));
-        for (const p of targets) {
-          db.notifications.push({ id: uuid(), user_id: p.id, title: r.name, body: msg, link: (rec.link as string) ?? null, read_at: null, created_at: nowIso() });
-        }
+      logEvent(recId, 'approval_requested', { body: r.name, actor: null });
+    }
+    for (const a of r.actions) {
+      if (a.type !== 'in_app') continue; // email is sent by the server in production
+      let msg = fmtMsg(a.message || r.name, rec);
+      if (rec.reference && !msg.includes(String(rec.reference))) msg = `${rec.reference}: ${msg}`;
+      const creator = (rec.submitted_by ?? rec._creator) as string | undefined;
+      const targets = db.profiles.filter((p) => p.is_active && [...new Set(a.recipients)].some((rc) =>
+        (rc.startsWith('role:') && p.role === rc.slice(5) && personSeesProjectRecord(p, (rec.project_id as string) ?? null, (rec.organization_id as string) ?? null)
+          && levelFor(p, r.module) >= 1)
+        || ((rc === 'submitter' || rc === 'creator') && p.id === creator)
+        || (rc === 'assignee' && p.id === rec._assignee)
+        || (rc.startsWith('user:') && p.id === rc.slice(5))));
+      for (const p of targets) {
+        db.notifications.push({ id: uuid(), user_id: p.id, title: r.name, body: msg, link: (rec.link as string) ?? null, read_at: null, created_at: nowIso() });
       }
     }
+  };
+  const runRules = (module: WorkflowModule, event: WorkflowTrigger, rec: Record<string, unknown>, old?: Record<string, unknown>) => {
+    for (const r of [...db.rules].filter((x) => x.module === module && x.trigger_event === event && x.is_enabled
+      && !(x as WorkflowRule & { archived_at?: string }).archived_at).sort((a, b) => a.priority - b.priority)) {
+      if (ruleMatches(r, event, rec, old)) fireRule(r, rec);
+    }
+  };
+  const workflowRecord = (module: WorkflowModule, row: object): Record<string, unknown> => {
+    const r = row as Record<string, unknown>;
+    const proj = db.projects.find((p) => p.id === r.project_id);
+    const rec: Record<string, unknown> = { ...((r.custom as object) ?? {}), ...r, project_name: proj ? `${proj.code ? `${proj.code} – ` : ''}${proj.name}` : null };
+    delete rec.custom;
+    switch (module) {
+      case 'investigation': return { ...rec, link: `/investigations/${r.id}`, title: r.reference, _assignee: r.lead_id, _creator: r.created_by };
+      case 'action': return { ...rec, link: `/actions/${r.id}`, _assignee: r.assignee_id, _creator: r.raised_by };
+      case 'vehicle': return { ...rec, link: '/vehicles', reference: r.fleet_number, title: [r.fleet_number, r.rego].filter(Boolean).join(' '), _assignee: r.operator_id, _creator: r.created_by };
+      case 'scaffold': return { ...rec, link: `/scaffolds/${r.id}`, reference: r.scaffold_number, title: r.location, due_date: r.next_inspection_due, _creator: r.created_by };
+      case 'training': return { ...rec, link: `/people/${r.profile_id}`, reference: r.ticket_type, title: r.ticket_type, due_date: r.expires_on,
+        person_name: db.profiles.find((p) => p.id === r.profile_id)?.full_name, _assignee: r.profile_id, _creator: r.profile_id };
+      default: return rec;
+    }
+  };
+  /** Events from the non-form modules (mirrors workflow_emit()). */
+  function emitRules(module: WorkflowModule, row: object, prev: object | null) {
+    const rec = workflowRecord(module, row);
+    if (!prev) {
+      runRules(module, 'record_created', rec);
+      runRules(module, 'field_condition', rec);
+      return;
+    }
+    const old = workflowRecord(module, prev);
+    if ('status' in row && (row as { status?: unknown }).status !== (prev as { status?: unknown }).status) runRules(module, 'status_changed', rec, old);
+    runRules(module, 'field_condition', rec, old);
+  }
+  /** Due soon / overdue / expiring (mirrors run_scheduled_workflows()). */
+  const runScheduled = () => {
+    const t = today();
+    let fired = 0;
+    db.ruleRuns = db.ruleRuns ?? [];
+    for (const r of db.rules.filter((x) => x.is_enabled && !(x as WorkflowRule & { archived_at?: string }).archived_at
+      && ['record_overdue', 'due_soon', 'ticket_expiring'].includes(x.trigger_event))) {
+      const cfg = r.trigger_config ?? {};
+      const ev = r.trigger_event;
+      const n = cfg.days ?? cfg.days_before ?? (ev === 'due_soon' ? 3 : ev === 'ticket_expiring' ? 30 : 0);
+      const inWindow = (d: string | null | undefined) => !!d && (ev === 'record_overdue' ? d <= addDays(t, -n - 1) : d >= t && d <= addDays(t, n));
+      let items: { rec: Record<string, unknown>; key: string }[] = [];
+      if (r.module === 'action') items = db.actions.filter((a) => a.status === 'open' && inWindow(a.due_date)).map((a) => ({ rec: workflowRecord('action', a), key: `${ev}:${a.due_date}` }));
+      else if (r.module === 'investigation') items = db.investigations.filter((i) => i.status !== 'closed' && inWindow(i.due_date)).map((i) => ({ rec: workflowRecord('investigation', i), key: `${ev}:${i.due_date}` }));
+      else if (r.module === 'scaffold' && cfg.applies_to === 'defects') items = db.scaffoldDefects.filter((d) => d.status === 'open' && inWindow(d.due_date)).map((d) => {
+        const sc = db.scaffolds.find((x) => x.id === d.scaffold_id);
+        return { rec: { ...workflowRecord('scaffold', sc ?? {}), id: d.id, reference: d.reference, title: `${d.item_label ?? 'Defect'} – ${sc?.scaffold_number ?? ''}`, due_date: d.due_date, _assignee: d.owner_id, status: d.status }, key: `${ev}:${d.due_date}` };
+      });
+      else if (r.module === 'scaffold') items = db.scaffolds.filter((x) => x.status !== 'dismantled' && !x.archived_at && inWindow(x.next_inspection_due)).map((x) => ({ rec: workflowRecord('scaffold', x), key: `${ev}:${x.next_inspection_due}` }));
+      else if (r.module === 'training') items = db.tickets.filter((x) => !x.archived_at && inWindow(x.expires_on) && db.profiles.some((p) => p.id === x.profile_id && p.is_active))
+        .map((x: WorkerTicket) => ({ rec: workflowRecord('training', x), key: `${ev === 'due_soon' ? 'ticket_expiring' : ev}:${x.expires_on}` }));
+      for (const it of items) {
+        if (!conditionHolds(cfg, it.rec)) continue;
+        const k = `${r.id}|${it.rec.id}|${it.key}`;
+        if (db.ruleRuns.includes(k)) continue;
+        db.ruleRuns.push(k);
+        fireRule(r, it.rec);
+        fired += 1;
+      }
+    }
+    return fired;
   };
   const afterWrite = (row: RecordRow, prev: RecordRow | null) => {
     if (!prev) logEvent(row.id, 'created', { to_status: row.status, actor: row.submitted_by });
@@ -230,7 +337,7 @@ export function createDemoApi(): Api {
       const prev = input.isNew ? null : db.records.find((r) => r.id === input.id) ?? null;
       if (!input.isNew) {
         if (!prev || !canSee(prev)) throw new Error('Record not found');
-        if (!isLeader() && !(prev.submitted_by === m.id && ['draft', 'rejected', 'returned'].includes(prev.status))) {
+        if (!full(prev.module) && !(prev.submitted_by === m.id && ['draft', 'rejected', 'returned'].includes(prev.status) && lv(prev.module) >= 2)) {
           throw new Error('This record can no longer be edited');
         }
       }
@@ -240,7 +347,8 @@ export function createDemoApi(): Api {
       }
       const summary = computeSummary(version.schema, input.answers, eventCategories());
       const module = version.category as WorkflowModule;
-      if (!isLeader() && !['draft', 'submitted'].includes(input.status)) throw new Error(`Only Admin or HSET can move a record to "${input.status}"`);
+      if (input.isNew && lv(module) < 2) throw new Error("You don't have access to add records here");
+      if (!full(module) && !['draft', 'submitted'].includes(input.status)) throw new Error(`Only Admin or HSET can move a record to "${input.status}"`);
       let status: string = input.status;
       let submitted_at = prev?.submitted_at ?? null;
       if (input.status === 'submitted' && (!prev || prev.status !== 'submitted')) {
@@ -276,8 +384,8 @@ export function createDemoApi(): Api {
       return delay(row);
     },
     async setRecordStatus(id: string, status: string) {
-      requireLeader();
       const prev = db.records.find((r) => r.id === id)!;
+      if (!full(prev.module)) throw new Error('Permission denied: Admin or HSET only');
       const row = { ...prev, status, last_status_change_at: nowIso(), updated_at: nowIso() };
       db.records = db.records.map((r) => (r.id === id ? row : r));
       afterWrite(row, prev);
@@ -298,7 +406,8 @@ export function createDemoApi(): Api {
       const a = db.approvals.find((x) => x.id === approvalId);
       if (!a || a.status !== 'pending') throw new Error('This approval step is no longer waiting for a decision');
       const rec = db.records.find((x) => x.id === a.submission_id);
-      if (!(isLeader() || (m.role === a.approver_role && !!rec && canSee(rec) && (!a.job_role_id || m.job_role_id === a.job_role_id)))) {
+      if (lv('approvals') < 2) throw new Error("You don't have access to approvals");
+      if (!((!!rec && full(rec.module)) || (m.role === a.approver_role && !!rec && canSee(rec) && (!a.job_role_id || m.job_role_id === a.job_role_id)))) {
         throw new Error('You are not an approver for this step');
       }
       if (decision === 'rejected' && !comment?.trim()) throw new Error('Add a comment explaining what needs to change');
@@ -351,6 +460,86 @@ export function createDemoApi(): Api {
         .map(({ id, full_name, role, organization_id }) => ({ id, full_name, role, organization_id })));
     },
     async getSettings() { return delay(db.settings); },
+    // ---- customisation -------------------------------------------------------
+    async listModules() {
+      return delay([...db.modules].sort((a, b) => a.sort_order - b.sort_order));
+    },
+    async saveModule(mod: Pick<AppModule, 'key'> & Partial<AppModule>) {
+      requireAdmin();
+      const ex = db.modules.find((x) => x.key === mod.key);
+      if (!ex) throw new Error('Module not found');
+      const next = { ...ex, ...mod, key: ex.key };
+      if (!next.label?.trim() || next.label.trim().length > 40) throw new Error('Give the module a name (up to 40 characters)');
+      next.label = next.label.trim();
+      audit('app_modules', ex.key, 'update', { ...ex }, next);
+      Object.assign(ex, next);
+      commit();
+      return delay(ex);
+    },
+    async myModuleLevels() {
+      const m = me();
+      return delay(Object.fromEntries(db.modules.map((x) => [x.key, levelFor(m, x.key)])) as ModuleLevels);
+    },
+    async listAccessProfiles() {
+      if (!me()) return delay([]);
+      return delay([...db.accessProfiles].sort((a, b) => Number(!a.base_role) - Number(!b.base_role) || a.name.localeCompare(b.name)));
+    },
+    async saveAccessProfile(ap: Partial<AccessProfile>) {
+      requireAdmin();
+      if (ap.levels && !validLevels(ap.levels)) throw new Error('Access levels must be 0 to 4 for known modules');
+      const name = ap.name?.trim();
+      if (ap.id) {
+        const ex = db.accessProfiles.find((x) => x.id === ap.id);
+        if (!ex) throw new Error('Profile not found');
+        if (ex.base_role && ap.archived_at) throw new Error('The default profile for a role can\'t be archived');
+        const next = { ...ex, ...ap, base_role: ex.base_role, name: name ?? ex.name };
+        if (db.accessProfiles.some((x) => x.id !== ex.id && !x.archived_at && x.name.toLowerCase() === next.name.toLowerCase())) throw new Error('A profile with that name already exists');
+        audit('access_profiles', ex.id, 'update', { ...ex }, next);
+        Object.assign(ex, next);
+        commit();
+        return delay(ex);
+      }
+      if (!name) throw new Error('Give the profile a name');
+      if (db.accessProfiles.some((x) => !x.archived_at && x.name.toLowerCase() === name.toLowerCase())) throw new Error('A profile with that name already exists');
+      const row = { id: uuid(), name, description: ap.description ?? null, base_role: null, levels: ap.levels ?? {}, archived_at: null };
+      db.accessProfiles.push(row);
+      audit('access_profiles', row.id, 'insert', null, row);
+      commit();
+      return delay(row);
+    },
+    async listCustomFields(entity?: CustomEntity) {
+      if (!me()) return delay([]);
+      return delay(db.customFields.filter((f) => !entity || f.entity === entity).sort((a, b) => a.sort_order - b.sort_order || a.label.localeCompare(b.label)));
+    },
+    async saveCustomField(f: Partial<CustomField>) {
+      requireLeader();
+      if (f.id) {
+        const ex = db.customFields.find((x) => x.id === f.id);
+        if (!ex) throw new Error('Field not found');
+        const next = { ...ex, ...f, entity: ex.entity, key: ex.key };
+        if (!next.label?.trim()) throw new Error('Give the field a name');
+        audit('custom_fields', ex.id, 'update', { ...ex }, next);
+        Object.assign(ex, next);
+        commit();
+        return delay(ex);
+      }
+      if (!f.entity || !f.key || !/^[a-z][a-z0-9_]{0,39}$/.test(f.key)) throw new Error('Field codes are lower-case letters, numbers and _');
+      if (!f.label?.trim()) throw new Error('Give the field a name');
+      if (db.customFields.some((x) => x.entity === f.entity && x.key === f.key)) throw new Error('That field code is already used');
+      const row = { id: uuid(), entity: f.entity, key: f.key, label: f.label.trim(), field_type: f.field_type ?? 'text', options: f.options ?? [],
+        lookup_list_key: f.lookup_list_key ?? null, required: !!f.required, help_text: f.help_text ?? null, self_editable: !!f.self_editable,
+        sort_order: f.sort_order ?? 100, archived_at: null };
+      db.customFields.push(row);
+      audit('custom_fields', row.id, 'insert', null, row);
+      commit();
+      return delay(row);
+    },
+    async runScheduledWorkflows() {
+      requireLeader();
+      const n = runScheduled();
+      commit();
+      return delay(n);
+    },
     async saveSettings(patch: Partial<DemoDb['settings']>) {
       requireAdmin();
       db.settings = { ...db.settings, ...patch };
@@ -454,8 +643,8 @@ export function createDemoApi(): Api {
     const p = db.profiles.find((x) => x.id === pid && x.is_active);
     return !!p?.is_scaffold_inspector && licenceRank(bestScaffoldLicence(db.tickets, pid)) >= licenceRank(minLicence());
   };
-  const canSeeScaffold = (sc: Scaffold) => isLeader() || myProjectIds().includes(sc.project_id);
-  const canManageScaffold = (projectId: string) => isLeader() || (isProjectLead() && myProjectIds().includes(projectId));
+  const canSeeScaffold = (sc: Scaffold) => full('scaffold') || (lv('scaffold') >= 1 && myProjectIds().includes(sc.project_id));
+  const canManageScaffold = (projectId: string) => full('scaffold') || (manage('scaffold') && myProjectIds().includes(projectId));
   const token = () => (uuid() + uuid()).replace(/-/g, '');
   const createScaffold = (row: Partial<Scaffold>): Scaffold => {
     const n = (db.scaffoldCounters[row.project_id!] ?? 0) + 1;
@@ -469,8 +658,10 @@ export function createDemoApi(): Api {
       erected_by_name: row.erected_by_name ?? null, erected_on: row.erected_on ?? null, photos: row.photos ?? [],
       status: 'unsafe', restriction: null, status_reason: 'Awaiting handover inspection', last_inspection_id: null, last_inspected_at: null,
       next_inspection_due: null, dismantled_on: null, qr_token: token(), notes: row.notes ?? null, archived_at: null, created_at: nowIso(),
+      custom: row.custom ?? {},
     };
     db.scaffolds.push(sc);
+    emitRules('scaffold', sc, null);
     audit('scaffolds', sc.id, 'insert', null, sc);
     return sc;
   };
@@ -498,6 +689,7 @@ export function createDemoApi(): Api {
       Object.assign(sc, { status: ins.outcome, restriction: ins.restriction, status_reason: ins.outcome === 'unsafe' ? `Failed inspection ${ins.reference}` : null,
         last_inspection_id: ins.id, last_inspected_at: ins.signed_at, next_inspection_due: ins.next_due, dismantled_on: null });
       audit('scaffolds', sc.id, 'update', before, sc);
+      emitRules('scaffold', sc, before);
     }
     for (const it of checklistItems(cl.sections)) {
       const a = ins.items[it.id];
@@ -506,7 +698,7 @@ export function createDemoApi(): Api {
       const d: ScaffoldDefect = {
         id: uuid(), reference: `SD-${String(db.sdCounter).padStart(5, '0')}`, scaffold_id: sc.id, inspection_id: ins.id, project_id: sc.project_id,
         item_id: it.id, item_label: it.label, section_title: it.section.title, description: a.comment?.trim() || null, photos: a.photos ?? [],
-        owner_id: a.defect_owner_id || inspectorId, due_date: a.defect_due || addDays(perthToday(new Date(ins.signed_at)), 7), status: 'open',
+        owner_id: a.defect_owner_id || inspectorId, due_date: a.defect_due || addDays(perthToday(new Date(ins.signed_at)), db.settings.defect_due_days ?? 7), status: 'open',
         close_photos: [], close_comment: null, closed_by: null, closed_at: null, created_at: nowIso(),
       };
       db.scaffoldDefects.push(d);
@@ -550,15 +742,16 @@ export function createDemoApi(): Api {
   const canSeeAction = (a: Action) => {
     const m = me();
     if (!m) return false;
-    if (isLeader() || a.assignee_id === m.id || a.raised_by === m.id) return true;
+    if (full('action') || a.assignee_id === m.id || a.raised_by === m.id) return true;
+    if (lv('action') < 1) return false;
     const rec = a.submission_id ? db.records.find((x) => x.id === a.submission_id) : undefined;
     if (rec && canSee(rec)) return true;
     const inv = a.investigation_id ? db.investigations.find((x) => x.id === a.investigation_id) : undefined;
     const inc = inv && db.records.find((x) => x.id === inv.incident_id);
     return !!inv && (inv.lead_id === m.id || (!!inc && canSee(inc)));
   };
-  const managesAction = (a: Action) => isLeader() || a.raised_by === session?.userId
-    || (isProjectLead() && !!a.project_id && myProjectIds().includes(a.project_id));
+  const managesAction = (a: Action) => full('action') || a.raised_by === session?.userId
+    || (manage('action') && !!a.project_id && myProjectIds().includes(a.project_id));
   const notifyAction = (userId: string | null, title: string, body: string, link: string) => {
     if (!userId || userId === session?.userId) return;
     db.notifications.unshift({ id: uuid(), user_id: userId, title, body, link, read_at: null, created_at: nowIso() });
@@ -568,7 +761,7 @@ export function createDemoApi(): Api {
   const canAssign = (pid: string, projectId: string | null) => {
     const p = db.profiles.find((x) => x.id === pid && x.is_active);
     if (!p) return false;
-    return isLeader() || canSeePerson(pid) || ['admin', 'hset'].includes(p.role)
+    return full('action') || canSeePerson(pid) || ['admin', 'hset'].includes(p.role)
       || (!!projectId && db.members.some((mb) => mb.profile_id === pid && mb.project_id === projectId && openOn(mb)));
   };
   const createAction = (input: ActionInput, raisedBy: string): Action => {
@@ -586,9 +779,10 @@ export function createDemoApi(): Api {
       project_id: rec?.project_id ?? inv?.project_id ?? null, organization_id: rec?.organization_id ?? inv?.organization_id ?? null,
       title: input.title.trim(), description: input.description ?? null, priority: input.priority ?? 'medium', assignee_id: input.assignee_id,
       due_date: input.due_date, status: 'open', close_comment: null, close_evidence: [], closed_by: null, closed_at: null, status_note: null,
-      raised_by: raisedBy, created_at: nowIso(), updated_at: nowIso(),
+      raised_by: raisedBy, created_at: nowIso(), updated_at: nowIso(), custom: input.custom ?? {},
     };
     db.actions.push(a);
+    emitRules('action', a, null);
     audit('actions', a.id, 'insert', null, a);
     notifyAction(a.assignee_id, `Action assigned to you: ${a.title}`, `${a.reference} (from ${a.source_reference}) is due ${fmt(a.due_date)}.`, `/actions/${a.id}`);
     return a;
@@ -681,9 +875,19 @@ export function createDemoApi(): Api {
       if (!p) throw new Error('Profile not found');
       if (!isAdmin()) {
         if (id !== m.id) throw new Error('Permission denied');
-        const locked: (keyof Profile)[] = ['role', 'organization_id', 'job_role_id', 'employee_number', 'start_date', 'is_scaffold_inspector', 'is_active', 'email'];
-        for (const k of locked) if (k in patch && patch[k] !== p[k]) throw new Error('Only admins can change role, company, position, employee ID, start date, inspector status or account status');
+        const locked: (keyof Profile)[] = ['role', 'organization_id', 'job_role_id', 'employee_number', 'start_date', 'is_scaffold_inspector', 'is_active', 'email', 'access_profile_id'];
+        for (const k of locked) if (k in patch && patch[k] !== p[k]) throw new Error('Only admins can change role, company, position, employee ID, start date, inspector status, access or account status');
+        if ('access_overrides' in patch && JSON.stringify(patch.access_overrides ?? {}) !== JSON.stringify(p.access_overrides ?? {})) throw new Error('Only admins can change access');
+        if (patch.custom) {
+          const before = p.custom ?? {};
+          const keys = new Set([...Object.keys(patch.custom), ...Object.keys(before)]);
+          for (const k of keys) {
+            if (JSON.stringify(patch.custom[k]) === JSON.stringify(before[k])) continue;
+            if (!db.customFields.some((f) => f.entity === 'person' && f.key === k && f.self_editable && !f.archived_at)) throw new Error('Only admins can change those details');
+          }
+        }
       }
+      if (patch.access_overrides && !validLevels(patch.access_overrides)) throw new Error('Access levels must be 0 to 4 for known modules');
       const next = { ...p, ...patch };
       checkRoleOrg(next.role, next.organization_id);
       if (p.role === 'admin' && p.is_active && (next.role !== 'admin' || !next.is_active)
@@ -1004,6 +1208,9 @@ export function createDemoApi(): Api {
     async savePipeline(p) {
       requireLeader();
       const ex = db.pipelines.find((x) => x.module === p.module);
+      if (ex?.locked && JSON.stringify(ex.statuses.map((x) => x.key).sort()) !== JSON.stringify(p.statuses.map((x) => x.key).sort())) {
+        throw new Error('These statuses are built in: you can rename and recolour them, but not add or remove them');
+      }
       if (ex) ex.statuses = p.statuses; else db.pipelines.push(p);
       commit();
       await delay(null);
@@ -1046,17 +1253,18 @@ export function createDemoApi(): Api {
     // ---- tickets ---------------------------------------------------------
     async listTickets() {
       if (!me()) return delay([]);
-      return delay(db.tickets.filter((t) => !t.archived_at && canSeePerson(t.profile_id)));
+      return delay(db.tickets.filter((t) => !t.archived_at && (full('training')
+        || (t.profile_id === session?.userId && lv('training') >= 1) || (manage('training') && canSeePerson(t.profile_id)))));
     },
     async saveTicket(t) {
       const m = requireMe();
       const worker = db.profiles.find((p) => p.id === t.profile_id);
       if (!worker) throw new Error('Person not found');
-      if (!(worker.id === m.id || isLeader())) throw new Error('Only the person themselves, Admin or HSET can change licences');
+      if (!((worker.id === m.id && lv('training') >= 2) || full('training'))) throw new Error('Only the person themselves, Admin or HSET can change licences');
       if (t.id) {
         const ex = db.tickets.find((x) => x.id === t.id)!;
         const next = { ...ex, ...t, organization_id: worker.organization_id };
-        if (!isLeader()) { next.verified_at = ex.verified_at; }
+        if (!full('training')) { next.verified_at = ex.verified_at; }
         audit('worker_tickets', ex.id, 'update', { ...ex }, next);
         Object.assign(ex, next);
         commit();
@@ -1066,9 +1274,10 @@ export function createDemoApi(): Api {
         id: uuid(), profile_id: worker.id, organization_id: worker.organization_id, ticket_type: t.ticket_type ?? '',
         licence_class: t.licence_class ?? null, ticket_number: t.ticket_number ?? null, issuer: t.issuer ?? null,
         issued_on: t.issued_on ?? null, expires_on: t.expires_on ?? null, file_path: t.file_path ?? null,
-        verified_at: isLeader() ? nowIso() : null, archived_at: null, created_at: nowIso(),
+        verified_at: full('training') ? nowIso() : null, archived_at: null, created_at: nowIso(),
       };
       db.tickets.push(row);
+      emitRules('training', row, null);
       audit('worker_tickets', row.id, 'insert', null, row);
       commit();
       return delay(row);
@@ -1077,7 +1286,7 @@ export function createDemoApi(): Api {
       const m = requireMe();
       const t = db.tickets.find((x) => x.id === id);
       if (!t) return;
-      if (!(t.profile_id === m.id || isLeader())) throw new Error('Permission denied');
+      if (!((t.profile_id === m.id && lv('training') >= 2) || full('training'))) throw new Error('Permission denied');
       t.archived_at = nowIso();
       audit('worker_tickets', t.id, 'update', { archived_at: null }, { archived_at: t.archived_at });
       commit();
@@ -1089,31 +1298,34 @@ export function createDemoApi(): Api {
     // ---- vehicles / investigations / targets -------------------------------
     async listVehicles() {
       if (!me()) return delay([]);
-      return delay(db.vehicles.filter((v) => !v.archived_at && (isLeader() || v.operator_id === session?.userId
-        || (!!v.project_id && canAccessProject(v.project_id) && (isInternal() || (!!v.operator_id && canSeePerson(v.operator_id)))))).sort((a, b) => a.fleet_number.localeCompare(b.fleet_number)));
+      return delay(db.vehicles.filter((v) => !v.archived_at && (full('vehicle') || v.operator_id === session?.userId
+        || (lv('vehicle') >= 1 && !!v.project_id && canAccessProject(v.project_id) && (isInternal() || (!!v.operator_id && canSeePerson(v.operator_id)))))).sort((a, b) => a.fleet_number.localeCompare(b.fleet_number)));
     },
     async saveVehicle(v) {
       requireMe();
-      const canEdit = (x: Partial<Vehicle>) => isLeader() || (isProjectLead() && !!x.project_id && myProjectIds().includes(x.project_id)
+      const canEdit = (x: Partial<Vehicle>) => full('vehicle') || (manage('vehicle') && !!x.project_id && myProjectIds().includes(x.project_id)
         && (isInternal() || (!!x.operator_id && canSeePerson(x.operator_id))));
       if (v.id) {
         const ex = db.vehicles.find((x) => x.id === v.id);
         if (!ex || !canEdit(ex)) throw new Error('You can only change vehicles on your projects');
-        if (v.project_id !== undefined && v.project_id !== ex.project_id && !isLeader()) throw new Error('Only Admin or HSET can move a vehicle to another project');
+        if (v.project_id !== undefined && v.project_id !== ex.project_id && !full('vehicle')) throw new Error('Only Admin or HSET can move a vehicle to another project');
         const next = { ...ex, ...v };
         audit('vehicles', ex.id, 'update', { ...ex }, next);
+        const before = { ...ex };
         Object.assign(ex, next);
+        emitRules('vehicle', ex, before);
         commit();
         return delay(ex);
       }
-      if (!isLeader()) throw new Error('Only Admin or HSET can add vehicles');
+      if (!full('vehicle')) throw new Error('Only Admin or HSET can add vehicles');
       if (!v.fleet_number?.trim()) throw new Error('Fleet number is required');
       if (db.vehicles.some((x) => !x.archived_at && x.fleet_number.toLowerCase() === v.fleet_number!.trim().toLowerCase())) throw new Error('That fleet number is already in the register');
       const row: Vehicle = { id: uuid(), fleet_number: v.fleet_number.trim(), rego: v.rego ?? null, vehicle_type: v.vehicle_type ?? null,
         project_id: v.project_id ?? null, operator_id: v.operator_id ?? null, is_active: v.is_active ?? true,
         daily_prestart_required: v.daily_prestart_required ?? true, status: v.status ?? 'in_service', out_of_service_reason: v.out_of_service_reason ?? null,
-        out_of_service_at: null, out_of_service_record_id: null, notes: v.notes ?? null, archived_at: null, created_at: nowIso() };
+        out_of_service_at: null, out_of_service_record_id: null, notes: v.notes ?? null, archived_at: null, created_at: nowIso(), custom: v.custom ?? {} };
       db.vehicles.push(row);
+      emitRules('vehicle', row, null);
       audit('vehicles', row.id, 'insert', null, row);
       commit();
       return delay(row);
@@ -1122,7 +1334,7 @@ export function createDemoApi(): Api {
       if (!me()) return delay([]);
       return delay(db.investigations.filter((i) => {
         const inc = db.records.find((r) => r.id === i.incident_id);
-        return isLeader() || i.lead_id === session?.userId || (!!inc && canSee(inc));
+        return full('investigation') || i.lead_id === session?.userId || (lv('investigation') >= 1 && !!inc && canSee(inc));
       }).sort((a, b) => b.opened_at.localeCompare(a.opened_at)));
     },
     async saveInvestigation(i) {
@@ -1130,9 +1342,9 @@ export function createDemoApi(): Api {
       if (i.id) {
         const ex = db.investigations.find((x) => x.id === i.id);
         const inc = ex && db.records.find((r) => r.id === ex.incident_id);
-        if (!ex || !(isLeader() || ex.lead_id === m.id || (isProjectLead() && !!inc && canSee(inc)))) throw new Error('Permission denied');
+        if (!ex || !(full('investigation') || ex.lead_id === m.id || (manage('investigation') && !!inc && canSee(inc)))) throw new Error('Permission denied');
         const next: Investigation = { ...ex, ...i, incident_id: ex.incident_id, reference: ex.reference, project_id: ex.project_id };
-        const reviewer = isLeader() || (isProjectLead() && !!inc && canSee(inc));
+        const reviewer = full('investigation') || (manage('investigation') && !!inc && canSee(inc));
         const link = `/investigations/${ex.id}`;
         if (next.status !== ex.status) {
           if (next.status === 'review') {
@@ -1153,7 +1365,7 @@ export function createDemoApi(): Api {
             if (!next.review_comment?.trim() || next.review_comment === ex.review_comment) throw new Error('Say what needs more work');
             next.actions_confirmed = false;
           } else if (ex.status === 'closed') {
-            if (!isLeader()) throw new Error('Only Admin or HSET can reopen a closed investigation');
+            if (!full('investigation')) throw new Error('Only Admin or HSET can reopen a closed investigation');
             Object.assign(next, { actions_confirmed: false, reviewed_by: null, reviewed_at: null });
           }
         }
@@ -1161,6 +1373,7 @@ export function createDemoApi(): Api {
         audit('investigations', ex.id, 'update', { ...ex }, next);
         const before = { ...ex };
         Object.assign(ex, next);
+        emitRules('investigation', ex, before);
         if (ex.status !== before.status) {
           if (ex.status === 'review') {
             db.profiles.filter((p) => p.is_active && p.id !== ex.lead_id && (['admin', 'hset'].includes(p.role)
@@ -1174,14 +1387,15 @@ export function createDemoApi(): Api {
       }
       const inc = db.records.find((r) => r.id === i.incident_id);
       if (!inc || inc.module !== 'safety_event') throw new Error('Investigations must be linked to a safety event');
-      if (!(isLeader() || (isProjectLead() && canSee(inc)))) throw new Error('Only Admin, HSET or a project lead can open an investigation');
+      if (!(full('investigation') || (manage('investigation') && canSee(inc)))) throw new Error('Only Admin, HSET or a project lead can open an investigation');
       if (db.investigations.some((x) => x.incident_id === inc.id)) throw new Error('This incident already has an investigation');
       db.invCounter += 1;
       const row: Investigation = { id: uuid(), reference: `INV-${String(db.invCounter).padStart(5, '0')}`, incident_id: inc.id,
         project_id: inc.project_id, organization_id: inc.organization_id, lead_id: i.lead_id ?? null, status: i.status ?? 'open',
-        due_date: i.due_date ?? addDays(inc.record_date ?? perthToday(), 14), findings: null, root_cause: null, corrective_actions: null,
-        opened_at: nowIso(), closed_at: null, created_at: nowIso() };
+        due_date: i.due_date ?? addDays(inc.record_date ?? perthToday(), db.settings.investigation_due_days ?? 14), findings: null, root_cause: null, corrective_actions: null,
+        opened_at: nowIso(), closed_at: null, created_at: nowIso(), custom: i.custom ?? {} };
       db.investigations.push(row);
+      emitRules('investigation', row, null);
       if (['submitted', 'draft'].includes(inc.status)) {
         const prevInc = { ...inc };
         inc.status = 'under_investigation';
@@ -1276,7 +1490,8 @@ export function createDemoApi(): Api {
       if (already) return delay(already);
       const rec = input.submission_id ? db.records.find((x) => x.id === input.submission_id) : undefined;
       const inv = input.investigation_id ? db.investigations.find((x) => x.id === input.investigation_id) : undefined;
-      const allowed = isLeader() || (!!rec && canSee(rec)) || (!!inv && (inv.lead_id === m.id || (() => { const inc = db.records.find((x) => x.id === inv.incident_id); return !!inc && canSee(inc); })()));
+      if (lv('action') < 2) throw new Error("You don't have access to raise actions");
+      const allowed = full('action') || (!!rec && canSee(rec)) || (!!inv && (inv.lead_id === m.id || (() => { const inc = db.records.find((x) => x.id === inv.incident_id); return !!inc && canSee(inc); })()));
       if (!allowed) throw new Error('You can only raise actions on records you can see');
       const proj = rec?.project_id ?? inv?.project_id ?? null;
       if (!canAssign(input.assignee_id, proj)) throw new Error('You can only assign actions to people on this project, Admin or HSET');
@@ -1302,10 +1517,12 @@ export function createDemoApi(): Api {
         if (patch.assignee_id && patch.assignee_id !== a.assignee_id && !canAssign(patch.assignee_id, a.project_id)) throw new Error('You can only assign actions to people on this project, Admin or HSET');
         for (const k of ['title', 'description', 'priority', 'assignee_id', 'due_date'] as const) if (patch[k] !== undefined) (next as unknown as Record<string, unknown>)[k] = patch[k];
       }
+      if (patch.custom !== undefined) next.custom = patch.custom;
       next.updated_at = nowIso();
       audit('actions', a.id, 'update', { ...a }, next);
       const before = { ...a };
       Object.assign(a, next);
+      emitRules('action', a, before);
       const link = `/actions/${a.id}`;
       if (a.assignee_id !== before.assignee_id) notifyAction(a.assignee_id, `Action assigned to you: ${a.title}`, `${a.reference} (from ${a.source_reference}) is due ${fmt(a.due_date)}.`, link);
       if (a.status !== before.status && a.status === 'open') notifyAction(a.assignee_id, `Action reopened: ${a.title}`, `${a.reference} was reopened: ${a.status_note}`, link);
@@ -1325,7 +1542,9 @@ export function createDemoApi(): Api {
       if (!input.close_evidence.length) throw new Error('Attach evidence (a photo or file) to close the action');
       const next = { ...a, status: 'closed' as const, close_comment: input.close_comment.trim(), close_evidence: input.close_evidence, closed_by: m.id, closed_at: nowIso(), updated_at: nowIso() };
       audit('actions', a.id, 'update', { ...a }, next);
+      const before = { ...a };
       Object.assign(a, next);
+      emitRules('action', a, before);
       notifyAction(a.raised_by, `Action closed: ${a.title}`, `${a.reference} was closed out: ${a.close_comment!.slice(0, 200)}`, `/actions/${a.id}`);
       commit();
       return delay(a);
@@ -1347,7 +1566,7 @@ export function createDemoApi(): Api {
         return delay(sc);
       }
       if (!canSeeScaffold(ex) || !canManageScaffold(ex.project_id)) throw new Error('Permission denied');
-      if (input.project_id && input.project_id !== ex.project_id && !isLeader()) throw new Error('Only Admin or HSET can move a scaffold to another project');
+      if (input.project_id && input.project_id !== ex.project_id && !full('scaffold')) throw new Error('Only Admin or HSET can move a scaffold to another project');
       const next: Scaffold = { ...ex, ...input, id: ex.id, scaffold_number: ex.scaffold_number, qr_token: ex.qr_token, created_at: ex.created_at,
         last_inspection_id: ex.last_inspection_id, last_inspected_at: ex.last_inspected_at, next_inspection_due: ex.next_inspection_due };
       if (next.status !== ex.status) {
@@ -1363,7 +1582,9 @@ export function createDemoApi(): Api {
         if (next.status !== 'unsafe') next.status_reason = ex.status_reason;
       }
       audit('scaffolds', ex.id, 'update', { ...ex }, next);
+      const before = { ...ex };
       Object.assign(ex, next);
+      emitRules('scaffold', ex, before);
       commit();
       return delay(ex);
     },
@@ -1380,6 +1601,7 @@ export function createDemoApi(): Api {
       const m = requireMe();
       const existing = db.scaffoldInspections.find((x) => x.id === input.id);
       if (existing) return delay(existing);
+      if (lv('scaffold') < 2) throw new Error("You don't have access to scaffolds");
       if (!canInspect(m.id)) throw new Error('Only a competent scaffold inspector with a current scaffolding licence can sign off an inspection');
       const sc = db.scaffolds.find((x) => x.id === input.scaffold_id);
       if (!sc || !canSeeScaffold(sc)) throw new Error('Scaffold not found');
@@ -1395,7 +1617,7 @@ export function createDemoApi(): Api {
     async saveScaffoldDefect(d) {
       const m = requireMe();
       const ex = db.scaffoldDefects.find((x) => x.id === d.id);
-      if (!ex || !(isLeader() || ex.owner_id === m.id || (isProjectLead() && !!ex.project_id && myProjectIds().includes(ex.project_id)))) throw new Error('Permission denied');
+      if (!ex || !(full('scaffold') || ex.owner_id === m.id || (manage('scaffold') && !!ex.project_id && myProjectIds().includes(ex.project_id)))) throw new Error('Permission denied');
       const next: ScaffoldDefect = { ...ex };
       if (d.owner_id !== undefined) next.owner_id = d.owner_id;
       if (d.due_date !== undefined) next.due_date = d.due_date;

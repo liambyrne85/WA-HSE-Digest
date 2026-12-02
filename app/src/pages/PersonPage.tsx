@@ -2,6 +2,8 @@ import { ArrowLeft, Camera, CheckCircle2, History, Mail, Pencil, Plus, Power, St
 import { useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { StoredImage } from '../components/forms/AnswerView';
+import { CustomFieldsCard } from '../components/custom/CustomFields';
+import { AccessCard } from '../components/people/AccessCard';
 import { LicencesPanel, currentScaffoldLicence } from '../components/people/LicencesPanel';
 import { Avatar, Badge, Button, Card, Checkbox, ErrorBanner, Field, Input, Modal, Select, Spinner, Toggle } from '../components/ui';
 import { useAuth } from '../contexts/AuthContext';
@@ -155,6 +157,12 @@ export default function PersonPage() {
               <div><dt className="text-xs font-bold uppercase text-steel-500">Position</dt><dd className="font-semibold">{position?.name ?? '—'}</dd></div>
             </dl>
           </Card>
+
+          <CustomFieldsCard entity="person" values={p.custom} canEdit={isAdmin || isSelf}
+            editable={isAdmin ? undefined : (f) => isSelf && f.self_editable}
+            onSave={async (v) => { await api.updateProfile(p.id, { custom: v }); await reload(); }} />
+
+          {isAdmin && <AccessCard person={p} onChanged={reload} />}
 
           <Card title="Scaffold inspections">
             <div className="flex items-start gap-3">

@@ -12,6 +12,7 @@ import { useConfirm } from '../../contexts/ConfirmContext';
 import { useToast } from '../../contexts/ToastContext';
 import { api } from '../../lib/api';
 import { DUTY_CLASS, INSPECTION_TYPE, SCAFFOLD_STATUS, daysUntil, formatDate, formatDateTime } from '../../lib/labels';
+import { CustomFieldsCard } from '../../components/custom/CustomFields';
 import { useOutbox } from '../../lib/offline/outbox';
 import type { AuditEntry, ScaffoldDefect } from '../../lib/types';
 import { errMsg, useAsync } from '../../lib/useAsync';
@@ -24,7 +25,7 @@ const FIELD: Record<string, string> = {
 
 export default function ScaffoldDetailPage() {
   const { id } = useParams();
-  const { profile, isLeader, isProjectLead } = useAuth();
+  const { profile, level } = useAuth();
   const toast = useToast();
   const confirm = useConfirm();
   const outbox = useOutbox();
@@ -53,7 +54,7 @@ export default function ScaffoldDetailPage() {
   const { s, inspections, defects, inspector } = data;
   const project = data.projects.find((p) => p.id === s.project_id);
   const person = (pid: string | null) => data.people.find((p) => p.id === pid)?.full_name ?? (pid ? 'Team member' : '—');
-  const canManage = isLeader || isProjectLead;
+  const canManage = level('scaffold') >= 3;
   const waiting = outbox.items.filter((i) => i.scaffold_id === s.id);
   const openDefects = defects.filter((d) => d.status === 'open');
   const show = (k: string, v: unknown) => v === null || v === undefined || v === '' ? '—'
@@ -123,7 +124,7 @@ export default function ScaffoldDetailPage() {
                       </div>
                       {d.description && <p className="text-sm text-steel-700">{d.description}</p>}
                       {d.photos.length > 0 && <div className="flex flex-wrap gap-2">{d.photos.map((p, i) => <StoredImage key={i} value={p} alt="Defect photo" className="h-20 w-20" />)}</div>}
-                      {(isLeader || isProjectLead || d.owner_id === profile?.id) && <Button size="sm" variant="secondary" onClick={() => setClosing(d)}>Close with photo</Button>}
+                      {(canManage || d.owner_id === profile?.id) && <Button size="sm" variant="secondary" onClick={() => setClosing(d)}>Close with photo</Button>}
                     </li>
                   );
                 })}
@@ -175,6 +176,8 @@ export default function ScaffoldDetailPage() {
             )}
             {s.notes && <p className="mt-3 whitespace-pre-wrap text-sm text-steel-700">{s.notes}</p>}
           </Card>
+          <CustomFieldsCard entity="scaffold" values={s.custom} canEdit={canManage && !s.archived_at}
+            onSave={async (v) => { await api.saveScaffold({ id: s.id, custom: v }); await reload(); }} />
           <Card title="History" padded={false}>
             <ol className="max-h-80 divide-y divide-steel-100 overflow-y-auto">
               {[...data.audit].sort((a, b) => b.changed_at.localeCompare(a.changed_at)).map((a) => (

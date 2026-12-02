@@ -3,9 +3,10 @@ import { ArrowRight, ListChecks, Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
+import { useTheme } from '../../contexts/ThemeContext';
 import { useToast } from '../../contexts/ToastContext';
 import { api } from '../../lib/api';
-import { addDays, daysUntil, formatDate, perthToday } from '../../lib/labels';
+import { addDays, daysUntil, formatDate, perthToday, builtInStatus } from '../../lib/labels';
 import type { Action, ActionPriority, DirectoryEntry } from '../../lib/types';
 import { errMsg, useAsync } from '../../lib/useAsync';
 import { Badge, Button, Card, Field, Input, Modal, Select, Textarea } from '../ui';
@@ -19,12 +20,15 @@ export const PRIORITY: Record<ActionPriority, { label: string; color: 'red' | 'a
 export const isOverdue = (a: Action) => a.status === 'open' && (daysUntil(a.due_date) ?? 0) < 0;
 
 export function ActionStatusBadge({ a }: { a: Action }) {
-  if (a.status === 'closed') return <Badge color="green">Closed</Badge>;
-  if (a.status === 'cancelled') return <Badge color="slate">Cancelled</Badge>;
+  if (a.status !== 'open') {
+    const st = builtInStatus('action', a.status, a.status === 'closed' ? { label: 'Closed', color: 'green' } : { label: 'Cancelled', color: 'slate' });
+    return <Badge color={st.color}>{st.label}</Badge>;
+  }
   const d = daysUntil(a.due_date) ?? 0;
   if (d < 0) return <Badge color="red">{-d}d overdue</Badge>;
   if (d === 0) return <Badge color="amber">Due today</Badge>;
-  return <Badge color="blue">Open</Badge>;
+  const open = builtInStatus('action', 'open', { label: 'Open', color: 'blue' });
+  return <Badge color={open.color}>{open.label}</Badge>;
 }
 
 export function ActionRow({ a, people, showSource }: { a: Action; people: DirectoryEntry[]; showSource?: boolean }) {
@@ -79,7 +83,8 @@ export function RaiseActionModal({ submissionId, investigationId, projectId, onC
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [assignee, setAssignee] = useState('');
-  const [due, setDue] = useState(addDays(perthToday(), 7));
+  const dueDays = useTheme().settings.action_due_days ?? 7;
+  const [due, setDue] = useState(addDays(perthToday(), dueDays));
   const [priority, setPriority] = useState<ActionPriority>('medium');
   const [busy, setBusy] = useState(false);
   const { data: people } = useAsync(() => api.listAssignable(projectId), [projectId]);

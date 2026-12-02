@@ -6,6 +6,7 @@ import type { Question, TemplateSchema, WorkflowModule, WorkflowPipeline } from 
 export const MODULE_PREFIX: Record<WorkflowModule, string> = {
   safety_event: 'SE', daily_field_report: 'DFR', plant_prestart: 'PS', audit: 'AUD',
   risk_assessment: 'RA', timesheet: 'TS', training: 'TR', field_leadership: 'FL',
+  investigation: 'INV', action: 'ACT', vehicle: 'VEH', scaffold: 'SCF',
 };
 
 export const allQuestions = (schema: TemplateSchema): Question[] => schema.sections.flatMap((s) => s.questions);

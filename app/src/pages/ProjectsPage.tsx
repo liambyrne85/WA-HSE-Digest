@@ -1,5 +1,6 @@
 import { Building2, MapPin, Pencil, Plus, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { CustomFieldsEditor, missingRequired, useCustomFields } from '../components/custom/CustomFields';
 import {
   Badge, Button, Checkbox, EmptyState, ErrorBanner, Field, Input, Modal, PageHeader, Select, Spinner, Tabs, Textarea, Toggle,
 } from '../components/ui';
@@ -20,9 +21,12 @@ function ProjectForm({ initial, contractors, onClose, onSaved }: {
   const [error, setError] = useState<string | null>(null);
   const toast = useToast();
   const set = <K extends keyof Project>(k: K, v: Project[K]) => setP((x) => ({ ...x, [k]: v }));
+  const cf = useCustomFields('project');
 
   const save = async () => {
     if (!p.name?.trim()) return setError('Project name is required');
+    const missing = missingRequired(cf.fields, p.custom);
+    if (missing.length) return setError(`Fill in ${missing.join(', ')}`);
     setBusy(true);
     setError(null);
     try {
@@ -89,6 +93,7 @@ function ProjectForm({ initial, contractors, onClose, onSaved }: {
             ))}
           </div>
         </Field>
+        <CustomFieldsEditor fields={cf.fields} lists={cf.lists} values={p.custom ?? {}} onChange={(v) => set('custom', v)} />
         <div>
           <span className="label">Contractor companies engaged</span>
           <p className="mb-2 text-xs text-steel-500">Contractors can only see and log records against projects they're engaged on.</p>
@@ -106,7 +111,7 @@ function ProjectForm({ initial, contractors, onClose, onSaved }: {
 }
 
 export default function ProjectsPage() {
-  const { isLeader, isContractor } = useAuth();
+  const { isLeader, isContractor, moduleLabel } = useAuth();
   const { data, loading, error, reload } = useAsync(() => Promise.all([api.listProjects(), api.listOrganizations()]), []);
   const [filter, setFilter] = useState<Filter>('active');
   const [q, setQ] = useState('');
@@ -125,7 +130,7 @@ export default function ProjectsPage() {
 
   return (
     <div>
-      <PageHeader eyebrow="Master register" title="Projects & Sites"
+      <PageHeader eyebrow="Master register" title={moduleLabel('projects')}
         subtitle={isContractor ? 'Projects your company is engaged on.' : 'Every DFR, safety event, pre-start and audit links back to a project or site.'}
         actions={isLeader && <Button icon={<Plus className="h-5 w-5" />} onClick={() => setEditing({})}>New project</Button>} />
 

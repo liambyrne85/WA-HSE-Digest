@@ -5,7 +5,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Badge, Button, EmptyState, ErrorBanner, Input, Modal, PageHeader, Select, Spinner } from '../components/ui';
 import { useAuth } from '../contexts/AuthContext';
 import { api } from '../lib/api';
-import { MODULE_LABEL, TEMPLATE_CATEGORY, formatDate } from '../lib/labels';
+import { TEMPLATE_CATEGORY, formatDate } from '../lib/labels';
 import type { FormTemplate, PipelineStatus, RecordRow, WorkflowModule } from '../lib/types';
 import { useAsync } from '../lib/useAsync';
 
@@ -46,7 +46,8 @@ export function RecordChips({ r }: { r: RecordRow }) {
 type Filter = 'open' | 'all' | 'draft' | string;
 
 export default function ModulePage({ module }: { module: WorkflowModule }) {
-  const { profile, isLeader } = useAuth();
+  const { profile, isLeader, can, moduleLabel } = useAuth();
+  const canAdd = can(module, 2);
   const nav = useNavigate();
   const [params, setParams] = useSearchParams();
   const by = params.get('by') ?? '';
@@ -71,7 +72,7 @@ export default function ModulePage({ module }: { module: WorkflowModule }) {
 
   const start = (t: FormTemplate) => nav(`/records/new?template=${t.id}`);
   const startNew = () => {
-    if (!data) return;
+    if (!data || !canAdd) return;
     if (data.templates.length === 1) start(data.templates[0]!);
     else setPicking(true);
   };
@@ -106,8 +107,8 @@ export default function ModulePage({ module }: { module: WorkflowModule }) {
 
   return (
     <div>
-      <PageHeader eyebrow="Field module" title={MODULE_LABEL[module]} subtitle={COPY[module]}
-        actions={data?.templates.length ? <Button icon={<Plus className="h-5 w-5" />} onClick={startNew}>New {noun}</Button> : undefined} />
+      <PageHeader eyebrow="Field module" title={moduleLabel(module)} subtitle={COPY[module]}
+        actions={data?.templates.length && canAdd ? <Button icon={<Plus className="h-5 w-5" />} onClick={startNew}>New {noun}</Button> : undefined} />
 
       {error && <ErrorBanner message={error} onRetry={reload} />}
       {loading && !data ? <Spinner /> : data && (
@@ -160,7 +161,7 @@ export default function ModulePage({ module }: { module: WorkflowModule }) {
           {shown.length === 0 ? (
             <EmptyState icon={<ClipboardList className="h-10 w-10" />} title={data.records.length ? 'Nothing matches' : `No ${noun}s yet`}
               body={data.records.length ? 'Try a different filter.' : undefined}
-              action={!data.records.length && data.templates.length > 0 && <Button icon={<Plus className="h-5 w-5" />} onClick={startNew}>New {noun}</Button>} />
+              action={!data.records.length && data.templates.length > 0 && canAdd && <Button icon={<Plus className="h-5 w-5" />} onClick={startNew}>New {noun}</Button>} />
           ) : (
             <ul className="card divide-y divide-steel-100">
               {shown.map((r) => (

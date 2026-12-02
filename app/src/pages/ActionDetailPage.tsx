@@ -6,6 +6,7 @@ import { EvidenceInput, EvidenceView } from '../components/actions/Evidence';
 import { ActionStatusBadge, PRIORITY, isOverdue } from '../components/actions/ActionsPanel';
 import { Badge, Button, Card, ErrorBanner, Field, Input, Modal, Select, Spinner, Textarea } from '../components/ui';
 import { useAuth } from '../contexts/AuthContext';
+import { CustomFieldsCard } from '../components/custom/CustomFields';
 import { useToast } from '../contexts/ToastContext';
 import { api } from '../lib/api';
 import { MODULE_LABEL, daysUntil, formatDate, formatDateTime, perthToday } from '../lib/labels';
@@ -19,7 +20,7 @@ const FIELD: Record<string, string> = {
 
 export default function ActionDetailPage() {
   const { id } = useParams();
-  const { profile, isLeader, isProjectLead } = useAuth();
+  const { profile, level } = useAuth();
   const toast = useToast();
   const [comment, setComment] = useState('');
   const [evidence, setEvidence] = useState<string[]>([]);
@@ -42,7 +43,7 @@ export default function ActionDetailPage() {
   const { a } = data;
   const person = (pid: string | null) => data.people.find((p) => p.id === pid)?.full_name ?? (pid === profile?.id ? profile?.full_name : pid ? 'Team member' : '—');
   const isAssignee = a.assignee_id === profile?.id;
-  const manager = isLeader || a.raised_by === profile?.id || isProjectLead;
+  const manager = level('action') >= 3 || a.raised_by === profile?.id;
   const sourceLink = a.submission_id ? `/records/${a.submission_id}` : a.investigation_id ? `/investigations/${a.investigation_id}` : null;
   const sourceLabel = a.source_module === 'investigation' ? 'Investigation' : MODULE_LABEL[a.source_module as keyof typeof MODULE_LABEL] ?? 'Record';
   const left = daysUntil(a.due_date) ?? 0;
@@ -96,6 +97,9 @@ export default function ActionDetailPage() {
             {a.description && <p className="mt-4 whitespace-pre-wrap text-steel-800">{a.description}</p>}
             {a.status === 'open' && a.status_note && <p className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900"><b>Reopened:</b> {a.status_note}</p>}
           </Card>
+
+          <CustomFieldsCard entity="action" values={a.custom} canEdit={(manager || isAssignee) && a.status === 'open'}
+            onSave={async (v) => { await api.updateAction(a.id, { custom: v }); await reload(); }} />
 
           {a.status === 'closed' && (
             <Card title="Close-out">

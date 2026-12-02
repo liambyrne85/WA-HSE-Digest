@@ -2,6 +2,7 @@ import type {
   AppSettings, AuditEntry, Investigation, LeadershipTarget, ProjectMember, Vehicle, RecordApproval, RecordEvent, RecordRow, WorkflowModule, FormTemplate, FormTemplateVersion, Invitation, JobRole, JobRoleRate, LookupList, LookupValue,
   Notification, Organization, Profile, Project, TemplateSchema, WorkerTicket, WorkflowPipeline, WorkflowRule,
   Scaffold, ScaffoldChecklist, ScaffoldDefect, ScaffoldInspection, Action, TagPrint,
+  AppModule, AccessProfile, AccessLevel, AppRole, CustomField, ModuleKey,
 } from '../types';
 import { STARTER_CHECKLIST } from '../scaffoldLogic';
 
@@ -41,6 +42,11 @@ export interface DemoDb {
   actions: Action[];
   actCounter: number;
   tagPrints: TagPrint[];
+  modules: AppModule[];
+  accessProfiles: AccessProfile[];
+  customFields: CustomField[];
+  /** scheduled rule runs already fired: rule|record|key */
+  ruleRuns?: string[];
 }
 
 const now = new Date().toISOString();
@@ -292,6 +298,32 @@ STARTER_TEMPLATES.push(
   },
 );
 
+/** Same list, names and order as the app_modules seed in *_customise.sql. */
+export const SEED_MODULES: AppModule[] = ([
+  ['safety_event', 'Safety Events', 'Incidents, near misses and hazards'],
+  ['investigation', 'Investigations', 'Incident investigations and review'],
+  ['action', 'Actions', 'Corrective actions with close-out evidence'],
+  ['audit', 'Audits & Inspections', 'Site audits and inspections'],
+  ['field_leadership', 'Field Leadership', 'Toolbox talks, safety walks, CCVs'],
+  ['risk_assessment', 'Risk Assessments', 'Take 5s, JHAs and risk assessments'],
+  ['daily_field_report', 'Daily Field Reports', 'Crew, hours, plant and progress'],
+  ['timesheet', 'Timesheets', 'Hours worked'],
+  ['plant_prestart', 'Pre-Starts', 'Plant and vehicle pre-start checks'],
+  ['vehicle', 'Vehicles & Plant', 'Vehicle and plant register'],
+  ['scaffold', 'Scaffolds', 'Scaffold register, inspections, tags and defects'],
+  ['training', 'Licences & Tickets', 'Licences, tickets and inductions'],
+  ['people', 'People', 'People directory and teams'],
+  ['projects', 'Projects & Sites', 'Projects and sites'],
+  ['approvals', 'Approvals', 'Approval steps waiting for a decision'],
+] as [ModuleKey, string, string][]).map(([key, label, description], i) => ({ key, label, description, enabled: true, show_in_menu: true, sort_order: (i + 1) * 10 }));
+
+const seedLevel = (role: AppRole, m: ModuleKey): AccessLevel =>
+  role === 'hset' ? 4 : role === 'project_manager' || role === 'supervisor' ? 3
+    : ['investigation', 'field_leadership', 'audit', 'people', 'approvals'].includes(m) ? 0 : 2;
+const SEED_PROFILES: AccessProfile[] = ([['hset', 'HSET'], ['project_manager', 'Project Manager'], ['supervisor', 'Supervisor'], ['worker', 'Worker']] as [AppRole, string][])
+  .map(([role, label]) => ({ id: `ap-${role}`, name: `Default – ${label}`, description: `Starting access for everyone with the ${label} role`, base_role: role,
+    levels: Object.fromEntries(SEED_MODULES.map((m) => [m.key, seedLevel(role, m.key)])), archived_at: null }));
+
 export function buildDemoSeed(): DemoDb {
   const jobRoles = [
     jr('jr-scaf', 'Scaffolder', 'Trade', ['internal', 'contractor']),
@@ -416,10 +448,31 @@ export function buildDemoSeed(): DemoDb {
       { module: 'field_leadership', statuses: [
         { key: 'submitted', label: 'Completed', color: 'green', is_terminal: true },
       ] },
-      { module: 'training', statuses: [
+      { module: 'training', locked: true, statuses: [
         { key: 'current', label: 'Current', color: 'green', is_terminal: false },
         { key: 'expiring', label: 'Expiring', color: 'amber', is_terminal: false },
         { key: 'expired', label: 'Expired', color: 'red', is_terminal: true },
+      ] },
+      { module: 'investigation', locked: true, statuses: [
+        { key: 'open', label: 'Open', color: 'red', is_terminal: false },
+        { key: 'in_progress', label: 'In progress', color: 'amber', is_terminal: false },
+        { key: 'review', label: 'In review', color: 'blue', is_terminal: false },
+        { key: 'closed', label: 'Closed', color: 'green', is_terminal: true },
+      ] },
+      { module: 'action', locked: true, statuses: [
+        { key: 'open', label: 'Open', color: 'blue', is_terminal: false },
+        { key: 'closed', label: 'Closed', color: 'green', is_terminal: true },
+        { key: 'cancelled', label: 'Cancelled', color: 'slate', is_terminal: true },
+      ] },
+      { module: 'vehicle', locked: true, statuses: [
+        { key: 'in_service', label: 'In service', color: 'green', is_terminal: false },
+        { key: 'out_of_service', label: 'Out of service', color: 'red', is_terminal: false },
+      ] },
+      { module: 'scaffold', locked: true, statuses: [
+        { key: 'safe', label: 'Safe for Use', color: 'green', is_terminal: false },
+        { key: 'restricted', label: 'Restricted Use', color: 'amber', is_terminal: false },
+        { key: 'unsafe', label: 'Unsafe – Do Not Use', color: 'red', is_terminal: false },
+        { key: 'dismantled', label: 'Dismantled', color: 'slate', is_terminal: true },
       ] },
     ],
     rules: [
@@ -483,10 +536,24 @@ export function buildDemoSeed(): DemoDb {
     actions: [],
     actCounter: 0,
     tagPrints: [],
+    modules: structuredClone(SEED_MODULES),
+    accessProfiles: [
+      ...structuredClone(SEED_PROFILES),
+      { id: 'ap-leading-hand', name: 'Leading hand', description: 'Worker who also registers scaffolds and runs audits on their project', base_role: null,
+        levels: { scaffold: 3, audit: 2, field_leadership: 2, investigation: 1 }, archived_at: null },
+    ],
+    customFields: [
+      { id: 'cf-1', entity: 'person', key: 'shirt_size', label: 'Shirt size', field_type: 'select', options: ['S', 'M', 'L', 'XL', '2XL', '3XL'], lookup_list_key: null,
+        required: false, help_text: 'For PPE and uniform orders', self_editable: true, sort_order: 10, archived_at: null },
+      { id: 'cf-2', entity: 'vehicle', key: 'fuel_card', label: 'Fuel card number', field_type: 'text', options: [], lookup_list_key: null,
+        required: false, help_text: null, self_editable: false, sort_order: 10, archived_at: null },
+    ] as CustomField[],
+    ruleRuns: [],
     records: [],
     approvals: [],
     events: [],
     counters: {},
-    settings: { company_name: 'Access & Site Services', primary_color: '#2047c6', accent_color: '#f5b81a', dark_color: '#13213f', logo_url: null, scaffold_min_licence: 'Basic' },
+    settings: { company_name: 'BCS', primary_color: '#1b1f24', accent_color: '#ff5f1f', dark_color: '#1b1f24', logo_url: null, scaffold_min_licence: 'Basic',
+      home_tiles: {}, action_due_days: 7, investigation_due_days: 14, defect_due_days: 7 },
   };
 }

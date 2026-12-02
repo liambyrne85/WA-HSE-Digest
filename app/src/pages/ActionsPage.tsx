@@ -13,8 +13,8 @@ const SOURCE: Record<string, string> = { ...MODULE_LABEL, investigation: 'Invest
 
 /** Actions: assigned to me, raised by me, and (for leads) everything visible on their projects. */
 export default function ActionsPage() {
-  const { profile, isLeader, isProjectLead } = useAuth();
-  const lead = isLeader || isProjectLead;
+  const { profile, level, moduleLabel } = useAuth();
+  const lead = level('action') >= 3;
   const [params, setParams] = useSearchParams();
   const tab = (params.get('tab') as Tab) || 'mine';
   const [q, setQ] = useState('');
@@ -45,7 +45,7 @@ export default function ActionsPage() {
 
   return (
     <div>
-      <PageHeader eyebrow="Follow-up" title="Actions"
+      <PageHeader eyebrow="Follow-up" title={moduleLabel('action')}
         subtitle={`${mine.length} assigned to you${mine.filter(isOverdue).length ? ` · ${mine.filter(isOverdue).length} overdue` : ''}. Raise actions from incidents, audits, field leadership and investigations.`} />
       <Tabs value={tab} onChange={(k) => setParams(k === 'mine' ? {} : { tab: k }, { replace: true })} tabs={[
         { key: 'mine', label: 'My actions', count: mine.length },

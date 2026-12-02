@@ -8,11 +8,59 @@ export type TemplateCategory =
   | 'daily_field_report' | 'timesheet' | 'training' | 'field_leadership';
 export type TemplateStatus = 'draft' | 'published' | 'archived';
 export type InvitationStatus = 'pending' | 'accepted' | 'revoked' | 'expired';
-export type WorkflowModule =
+/** Form-based modules (records made from templates). */
+export type FormModule =
   | 'safety_event' | 'daily_field_report' | 'plant_prestart' | 'audit'
-  | 'risk_assessment' | 'timesheet' | 'training' | 'field_leadership';
+  | 'risk_assessment' | 'timesheet' | 'field_leadership';
+export type WorkflowModule = FormModule | 'training' | 'investigation' | 'action' | 'vehicle' | 'scaffold';
 export type WorkflowTrigger =
-  | 'record_created' | 'status_changed' | 'field_condition' | 'record_overdue' | 'ticket_expiring';
+  | 'record_created' | 'status_changed' | 'field_condition' | 'record_overdue' | 'due_soon' | 'ticket_expiring';
+
+// ---- Customisation ----------------------------------------------------------
+/** Every switchable module (workflow modules plus menu-only ones). */
+export type ModuleKey = WorkflowModule | 'people' | 'projects' | 'approvals';
+/** 0 no access · 1 view · 2 contribute · 3 manage (own projects) · 4 full (all projects) */
+export type AccessLevel = 0 | 1 | 2 | 3 | 4;
+export type ModuleLevels = Partial<Record<ModuleKey, AccessLevel>>;
+
+export interface AppModule {
+  key: ModuleKey;
+  label: string;
+  description: string | null;
+  enabled: boolean;
+  show_in_menu: boolean;
+  sort_order: number;
+}
+
+export interface AccessProfile {
+  id: string;
+  name: string;
+  description: string | null;
+  /** set on the editable default profile for a role */
+  base_role: AppRole | null;
+  levels: ModuleLevels;
+  archived_at: string | null;
+}
+
+export type CustomEntity = 'person' | 'project' | 'vehicle' | 'action' | 'investigation' | 'scaffold';
+export type CustomFieldType = 'text' | 'long_text' | 'number' | 'date' | 'yes_no' | 'select' | 'multi_select' | 'email' | 'phone' | 'url';
+export interface CustomField {
+  id: string;
+  entity: CustomEntity;
+  /** stable code the value is stored under; never changes */
+  key: string;
+  label: string;
+  field_type: CustomFieldType;
+  options: string[];
+  lookup_list_key: string | null;
+  required: boolean;
+  help_text: string | null;
+  /** people only: the person can fill this in themselves */
+  self_editable: boolean;
+  sort_order: number;
+  archived_at: string | null;
+}
+export type CustomValues = Record<string, string | number | boolean | string[] | null>;
 
 export interface Organization {
   id: string;
@@ -58,6 +106,9 @@ export interface Profile {
   start_date: string | null;
   is_scaffold_inspector: boolean;
   is_active: boolean;
+  access_profile_id?: string | null;
+  access_overrides?: ModuleLevels;
+  custom?: CustomValues;
   last_seen_at?: string | null;
   created_at: string;
 }
@@ -112,6 +163,7 @@ export interface Project {
   scaffold_inspection_days?: number;
   /** contractor organisations engaged on this project */
   organization_ids?: string[];
+  custom?: CustomValues;
 }
 
 export interface LookupList {
@@ -227,6 +279,8 @@ export interface PipelineStatus {
 export interface WorkflowPipeline {
   module: WorkflowModule;
   statuses: PipelineStatus[];
+  /** built-in statuses: labels and colours can change, keys can't */
+  locked?: boolean;
   updated_at?: string;
 }
 
@@ -249,11 +303,17 @@ export interface TriggerConfig {
   to_status?: string;
   from_status?: string;
   field?: string;
-  operator?: 'eq' | 'neq' | 'in' | 'contains' | 'gt' | 'gte' | 'lt' | 'lte';
+  operator?: 'eq' | 'neq' | 'in' | 'contains' | 'gt' | 'gte' | 'lt' | 'lte' | 'empty' | 'not_empty';
   value?: string;
   after_hours?: number;
   status?: string;
   days_before?: number;
+  /** due soon / overdue / expiring: how many days */
+  days?: number;
+  /** scaffold rules: inspections (default) or open defects */
+  applies_to?: 'inspections' | 'defects';
+  /** vehicles overdue: hour of the day (WA time) a pre-start should be done by */
+  after_hour?: number;
 }
 
 export interface WorkflowRule {
@@ -337,6 +397,7 @@ export interface Vehicle {
   notes: string | null;
   archived_at: string | null;
   created_at: string;
+  custom?: CustomValues;
 }
 
 export type InvestigationStatus = 'open' | 'in_progress' | 'review' | 'closed';
@@ -365,6 +426,7 @@ export interface Investigation {
   opened_at: string;
   closed_at: string | null;
   created_at: string;
+  custom?: CustomValues;
 }
 
 export interface LeadershipTarget {
@@ -423,6 +485,11 @@ export interface AppSettings {
   tag_custom_height_mm?: number | null;
   /** minimum scaffolding licence class to sign off an inspection */
   scaffold_min_licence?: LicenceClass;
+  /** Home screen tiles per role (tile keys, in order); missing role = built-in default */
+  home_tiles?: Partial<Record<AppRole, string[]>>;
+  action_due_days?: number;
+  investigation_due_days?: number;
+  defect_due_days?: number;
 }
 
 // ---- Scaffolds (Stage 3) -----------------------------------------------------
@@ -463,6 +530,7 @@ export interface Scaffold {
   notes: string | null;
   archived_at: string | null;
   created_at: string;
+  custom?: CustomValues;
 }
 
 export interface ChecklistItem { id: string; label: string; help?: string }
@@ -561,8 +629,9 @@ export interface Action {
   raised_by: string;
   created_at: string;
   updated_at?: string;
+  custom?: CustomValues;
 }
-export type ActionInput = Pick<Action, 'title' | 'description' | 'priority' | 'assignee_id' | 'due_date'>
+export type ActionInput = Pick<Action, 'title' | 'description' | 'priority' | 'assignee_id' | 'due_date' | 'custom'>
   & { id?: string; submission_id?: string | null; investigation_id?: string | null };
 export interface ActionCloseInput { id: string; close_comment: string; close_evidence: string[] }
 

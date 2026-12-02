@@ -3,7 +3,8 @@ import { AlertTriangle, ArrowRight, ClipboardList, GraduationCap, MapPin, Truck 
 import { Link } from 'react-router-dom';
 import { ActionRow } from '../components/actions/ActionsPanel';
 import { SafetyDashboard } from '../components/dashboard/SafetyDashboard';
-import { quickActionsFor } from '../components/layout/quickActions';
+import { quickActionsFor, tileClass } from '../components/layout/quickActions';
+import { useTheme } from '../contexts/ThemeContext';
 import { Badge, Card, StatCard } from '../components/ui';
 import { useAuth } from '../contexts/AuthContext';
 import { api } from '../lib/api';
@@ -17,7 +18,8 @@ function greeting() {
 }
 
 export default function DashboardPage() {
-  const { profile, role, isLeader, isProjectLead, isWorker, isContractor } = useAuth();
+  const auth = useAuth();
+  const { profile, role, isLeader, isProjectLead, isWorker, isContractor } = auth;
   const isLead = isProjectLead;
 
   const { data } = useAsync(async () => {
@@ -41,7 +43,8 @@ export default function DashboardPage() {
   const relevantTickets = isLeader || isLead ? data?.tickets ?? [] : myTickets;
   const expiring = relevantTickets.filter((t) => { const d = daysUntil(t.expires_on); return d !== null && d <= 30; });
   const myOrg = data?.orgs.find((o) => o.id === profile?.organization_id);
-  const actions = quickActionsFor(role!);
+  const { settings } = useTheme();
+  const actions = quickActionsFor(role!, settings, auth);
   const nameOf = (id: string) => data?.profiles.find((p) => p.id === id)?.full_name ?? 'You';
   const terminal = (m: string, st: string) => !!data?.pipelines.find((p) => p.module === m)?.statuses.find((s) => s.key === st)?.is_terminal;
   const records = data?.records ?? [];
@@ -74,8 +77,8 @@ export default function DashboardPage() {
         <h2 id="qa" className="mb-3 text-xl font-bold uppercase text-steel-800">Quick actions</h2>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
           {actions.map((a) => (
-            <Link key={a.label} to={a.to}
-              className={clsx('group flex min-h-[112px] flex-col justify-between rounded-xl p-4 shadow-card transition-transform active:scale-[0.98]', a.className)}>
+            <Link key={a.key} to={a.to}
+              className={clsx('group flex min-h-[112px] flex-col justify-between rounded-xl p-4 shadow-card transition-transform active:scale-[0.98]', tileClass(a))}>
               <a.icon className="h-8 w-8" />
               <span>
                 <span className="block text-base font-bold leading-tight">{a.label}</span>

@@ -11,7 +11,8 @@ import type { Notification } from '../../lib/types';
 import { Avatar, Badge } from '../ui';
 import { BrandLockup } from './BrandMark';
 import { navFor, SECTION_LABEL, type NavItem } from './nav';
-import { quickActionsFor } from './quickActions';
+import { quickActionsFor, tileClass } from './quickActions';
+import { useTheme } from '../../contexts/ThemeContext';
 
 function Brand({ dark = true }: { dark?: boolean }) {
   return (
@@ -39,12 +40,11 @@ function NavList({ items, onNavigate }: { items: (NavItem & { label: string })[]
                   onClick={onNavigate}
                   className={({ isActive }) => clsx(
                     'group flex min-h-[44px] items-center gap-3 rounded-lg px-3 text-[15px] font-semibold transition-colors',
-                    isActive ? 'bg-brand-500 text-white' : 'text-steel-300 hover:bg-steel-800 hover:text-white',
+                    isActive ? 'bg-steel-800 text-white shadow-[inset_3px_0_0_rgb(var(--hivis-500))]' : 'text-steel-300 hover:bg-steel-800 hover:text-white',
                   )}
                 >
                   <n.icon className="h-5 w-5 shrink-0" />
                   <span className="flex-1 truncate">{n.label}</span>
-                  {n.phase2 && <span className="rounded bg-steel-700 px-1.5 py-0.5 text-[10px] font-bold uppercase text-steel-300 group-[.active]:bg-brand-600">Soon</span>}
                 </NavLink>
               </li>
             ))}
@@ -181,9 +181,11 @@ function NotificationBell() {
 }
 
 function QuickLogSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { role } = useAuth();
+  const auth = useAuth();
+  const { settings } = useTheme();
+  const { role } = auth;
   if (!open || !role) return null;
-  const actions = quickActionsFor(role);
+  const actions = quickActionsFor(role, settings, auth);
   return (
     <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Quick actions">
       <div className="absolute inset-0 bg-steel-950/60" onClick={onClose} />
@@ -193,10 +195,10 @@ function QuickLogSheet({ open, onClose }: { open: boolean; onClose: () => void }
         <div className="grid grid-cols-2 gap-3">
           {actions.map((a) => (
             <Link
-              key={a.to + a.label}
+              key={a.key}
               to={a.to}
               onClick={onClose}
-              className={clsx('flex min-h-[96px] flex-col items-start justify-between rounded-xl p-3', a.className)}
+              className={clsx('flex min-h-[96px] flex-col items-start justify-between rounded-xl p-3', tileClass(a))}
             >
               <a.icon className="h-7 w-7" />
               <span className="text-base font-bold leading-tight">{a.label}</span>
@@ -212,7 +214,8 @@ function QuickLogSheet({ open, onClose }: { open: boolean; onClose: () => void }
 }
 
 function MobileMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { role, signOut } = useAuth();
+  const auth = useAuth();
+  const { role, signOut } = auth;
   if (!open || !role) return null;
   return (
     <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
@@ -225,7 +228,7 @@ function MobileMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
           </button>
         </div>
         <div className="mb-5 rounded-xl bg-steel-800 p-3"><UserChip /></div>
-        <div className="flex-1 overflow-y-auto"><NavList items={navFor(role)} onNavigate={onClose} /></div>
+        <div className="flex-1 overflow-y-auto"><NavList items={navFor(role, auth)} onNavigate={onClose} /></div>
         <button onClick={() => { onClose(); void signOut(); }} className="mt-4 flex min-h-[48px] items-center gap-3 rounded-lg px-3 font-semibold text-steel-300 hover:bg-steel-800 hover:text-white">
           <LogOut className="h-5 w-5" /> Sign out
         </button>
@@ -235,25 +238,27 @@ function MobileMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
 }
 
 function BottomNav({ onQuick, onMenu }: { onQuick: () => void; onMenu: () => void }) {
-  const { role } = useAuth();
+  const auth = useAuth();
   const item = 'flex min-h-[60px] flex-1 flex-col items-center justify-center gap-1 text-[11px] font-bold uppercase tracking-wide';
-  const cls = ({ isActive }: { isActive: boolean }) => clsx(item, isActive ? 'text-brand-600' : 'text-steel-500');
-  const navItems = navFor(role!);
-  const Home = navItems.find((n) => n.to === '/')!.icon;
-  const Scaffolds = navItems.find((n) => n.to === '/scaffolds')!.icon;
-  const Training = navItems.find((n) => n.to === '/training')!.icon;
+  const cls = ({ isActive }: { isActive: boolean }) => clsx(item, isActive ? 'text-steel-900 shadow-[inset_0_-3px_0_rgb(var(--hivis-500))]' : 'text-steel-500');
+  const navItems = navFor(auth.role!, auth);
+  // Two shortcuts either side of the + button: the first modules in the person's menu.
+  const shortcuts = navItems.filter((n) => n.module && n.to !== '/approvals').slice(0, 2);
+  const [S1, S2] = shortcuts;
+  const HomeIcon = navItems.find((n) => n.to === '/')!.icon;
+  const short = (label: string) => (label.length > 11 ? label.split(/[\s&]+/)[0]! : label);
   return (
     <nav className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t-2 border-steel-200 bg-white lg:hidden" aria-label="Primary">
       <div className="mx-auto flex max-w-lg items-stretch">
-        <NavLink to="/" end className={cls}><Home className="h-6 w-6" />Home</NavLink>
-        <NavLink to="/scaffolds" className={cls}><Scaffolds className="h-6 w-6" />Scaffolds</NavLink>
+        <NavLink to="/" end className={cls}><HomeIcon className="h-6 w-6" />Home</NavLink>
+        {S1 && <NavLink to={S1.to} className={cls}><S1.icon className="h-6 w-6" />{short(S1.label)}</NavLink>}
         <div className="flex flex-1 items-start justify-center">
           <button onClick={onQuick} aria-label="Quick log"
             className="-mt-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-hivis-500 text-steel-900 shadow-lg shadow-steel-900/30 ring-4 ring-white active:bg-hivis-400">
             <Plus className="h-8 w-8" strokeWidth={3} />
           </button>
         </div>
-        <NavLink to="/training" className={cls}><Training className="h-6 w-6" />Licences</NavLink>
+        {S2 && <NavLink to={S2.to} className={cls}><S2.icon className="h-6 w-6" />{short(S2.label)}</NavLink>}
         <button onClick={onMenu} className={clsx(item, 'text-steel-500')}><Menu className="h-6 w-6" />More</button>
       </div>
     </nav>
@@ -261,7 +266,8 @@ function BottomNav({ onQuick, onMenu }: { onQuick: () => void; onMenu: () => voi
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { role, signOut, profile } = useAuth();
+  const auth = useAuth();
+  const { role, signOut, profile } = auth;
   const [quick, setQuick] = useState(false);
   const [menu, setMenu] = useState(false);
   const location = useLocation();
@@ -273,7 +279,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 flex-col bg-steel-900 px-4 py-5 lg:flex">
         <div className="mb-7 px-2"><Brand /></div>
-        <div className="flex-1 overflow-y-auto pr-1"><NavList items={navFor(role)} /></div>
+        <div className="flex-1 overflow-y-auto pr-1"><NavList items={navFor(role, auth)} /></div>
         <div className="mt-4 rounded-xl bg-steel-800 p-3">
           <div className="flex items-center justify-between gap-2">
             <UserChip />

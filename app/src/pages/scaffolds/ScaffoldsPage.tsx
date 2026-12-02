@@ -16,7 +16,7 @@ type Tab = 'all' | 'attention' | 'defects' | 'dismantled';
 
 /** Scaffold register. Everyone on a project sees its scaffolds (enforced by the database). */
 export default function ScaffoldsPage() {
-  const { profile, isLeader, isProjectLead } = useAuth();
+  const { profile, level, moduleLabel } = useAuth();
   const nav = useNavigate();
   const [params, setParams] = useSearchParams();
   const tab = (params.get('tab') as Tab) || 'all';
@@ -34,7 +34,7 @@ export default function ScaffoldsPage() {
   }, []);
   useEffect(() => api.subscribeChanges(() => { void reload(); }), [reload]);
 
-  const canRegister = isLeader || isProjectLead;
+  const canRegister = level('scaffold') >= 3;
   const projName = (id: string | null) => { const p = data?.projects.find((x) => x.id === id); return p ? p.code || p.name : ''; };
   const person = (id: string | null) => data?.people.find((p) => p.id === id)?.full_name ?? 'Unassigned';
   const openDefects = (data?.defects ?? []).filter((d) => d.status === 'open' && (!projectId || d.project_id === projectId));
@@ -60,7 +60,7 @@ export default function ScaffoldsPage() {
 
   return (
     <div>
-      <PageHeader eyebrow="Scaffolds" title="Scaffold Register"
+      <PageHeader eyebrow="Scaffolds" title={moduleLabel('scaffold')}
         subtitle={`${active.length} in service${count('overdue') ? ` · ${count('overdue')} overdue` : ''}${count('unsafe') + count('awaiting') ? ` · ${count('unsafe') + count('awaiting')} unsafe` : ''}`}
         actions={canRegister && <Button icon={<Plus className="h-5 w-5" />} onClick={() => setAdding(true)}>Register scaffold</Button>} />
 
@@ -104,7 +104,7 @@ export default function ScaffoldsPage() {
               const s = data.scaffolds.find((x) => x.id === d.scaffold_id);
               const left = daysUntil(d.due_date);
               const overdue = left !== null && left < 0;
-              const canClose = isLeader || d.owner_id === profile?.id || isProjectLead;
+              const canClose = canRegister || d.owner_id === profile?.id;
               return (
                 <li key={d.id} className={clsx('flex flex-wrap items-center gap-3 px-4 py-3', overdue && 'bg-red-50')}>
                   <Link to={`/scaffolds/${d.scaffold_id}`} className="min-w-0 flex-1">
