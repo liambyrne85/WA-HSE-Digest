@@ -25,7 +25,7 @@ export const TILES: QuickAction[] = [
   { key: 'new_prestart', label: 'New Pre-Start', description: 'Plant, vehicle, ladder or electrical', to: '/prestart?new=1', icon: Wrench, module: 'plant_prestart', min: 2 },
   { key: 'raise_action', label: 'Raise Action', description: 'Assign a follow-up to someone', to: '/actions?new=1', icon: ListPlus, module: 'action', min: 2 },
   { key: 'hazard', label: 'Report Hazard', description: 'Something that could hurt someone', to: '/hazards?new=1', icon: AlertTriangle, module: 'safety_event', min: 2 },
-  { key: 'checkin', label: 'Fit For Work Check-In', description: 'How you are going today', to: '/wellbeing', icon: HeartPulse, module: 'wellbeing', min: 2 },
+  { key: 'checkin', label: 'Wellbeing', description: 'Fit-for-work check-in and support', to: '/wellbeing', icon: HeartPulse, module: 'wellbeing', min: 2 },
   { key: 'scaffolds', label: 'Scaffolds', description: 'Status, inspect, tag defects', to: '/scaffolds', icon: Construction, module: 'scaffold' },
   { key: 'prestart', label: 'Plant Register', description: 'Pick an item and check it', to: '/plant', icon: Truck, module: 'plant_prestart', min: 2 },
   { key: 'take5', label: 'Take 5', description: 'Step-back risk check', to: '/risk?new=1', icon: ShieldCheck, module: 'risk_assessment', min: 2 },
@@ -44,10 +44,10 @@ export const TILES: QuickAction[] = [
 
 /** Built-in Home tiles per role (used until an Admin sets their own). */
 export const DEFAULT_TILES: Record<AppRole, string[]> = {
-  admin: ['log_event', 'new_prestart', 'raise_action', 'leadership', 'approvals', 'template'],
-  hset: ['log_event', 'new_prestart', 'raise_action', 'leadership', 'audit', 'approvals'],
-  project_manager: ['log_event', 'new_prestart', 'raise_action', 'leadership', 'new_dfr', 'approvals'],
-  supervisor: ['log_event', 'new_prestart', 'raise_action', 'leadership', 'new_dfr', 'approvals'],
+  admin: ['log_event', 'new_prestart', 'checkin', 'leadership', 'approvals', 'template'],
+  hset: ['log_event', 'new_prestart', 'checkin', 'leadership', 'audit', 'approvals'],
+  project_manager: ['log_event', 'new_prestart', 'checkin', 'leadership', 'new_dfr', 'approvals'],
+  supervisor: ['log_event', 'new_prestart', 'checkin', 'leadership', 'new_dfr', 'approvals'],
   worker: ['log_event', 'new_prestart', 'raise_action', 'checkin', 'take5', 'training'],
 };
 
