@@ -32,6 +32,8 @@ export default {
         blue: neutral, sky: neutral, indigo: neutral, violet: neutral, purple: neutral, slate: neutral, gray: neutral,
         graphite: { DEFAULT: G, deep: '#121519' }, gunmetal: GM, concrete: CO, line: { DEFAULT: LN, dark: '#323942' },
         error: ERROR, success: SUCCESS, warning: WARNING,
+        // Wellbeing section only (Ocean). White text on DEFAULT passes 5.9:1.
+        ocean: { DEFAULT: '#0B6E80', mid: '#3E94A3', tint: '#E3F1F4', deep: '#085866' },
       },
       boxShadow: { card: 'none', DEFAULT: '0 1px 2px rgba(27,31,36,.08), 0 4px 12px rgba(27,31,36,.06)' },
     },

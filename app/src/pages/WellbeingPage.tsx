@@ -33,7 +33,7 @@ function Scale({ label, value, onChange, low, high }: { label: string; value: nu
       <div className="grid grid-cols-5 gap-1.5" role="radiogroup" aria-label={label}>
         {[1, 2, 3, 4, 5].map((n) => (
           <button key={n} type="button" role="radio" aria-checked={value === n} onClick={() => onChange(n)}
-            className={clsx('min-h-[48px] border-2 text-lg font-bold', value === n ? 'border-steel-900 bg-steel-900 text-white' : 'border-steel-200 bg-white hover:border-steel-400')}>{n}</button>
+            className={clsx('min-h-[48px] border-2 text-lg font-bold', value === n ? 'border-ocean bg-ocean text-white' : 'border-steel-200 bg-white hover:border-ocean-mid')}>{n}</button>
         ))}
       </div>
       <div className="mt-1 flex justify-between text-xs text-steel-500"><span>{low}</span><span>{high}</span></div>
@@ -52,7 +52,7 @@ function CheckIn({ today, onDone }: { today: WellbeingCheckin | undefined; onDon
     return (
       <Card title="Today's check-in">
         <div className="flex items-start gap-3">
-          {today.fit_for_work ? <CheckCircle2 className="h-8 w-8 shrink-0 text-emerald-600" /> : <XCircle className="h-8 w-8 shrink-0 text-red-600" />}
+          {today.fit_for_work ? <CheckCircle2 className="h-8 w-8 shrink-0 text-ocean" /> : <XCircle className="h-8 w-8 shrink-0 text-red-600" />}
           <div className="flex-1">
             <p className="text-lg font-bold">{today.fit_for_work ? 'Fit for work' : 'Not fit for work'}</p>
             {!today.fit_for_work && (
@@ -88,7 +88,7 @@ function CheckIn({ today, onDone }: { today: WellbeingCheckin | undefined; onDon
         {([[true, 'Yes, fit for work'], [false, 'No, not today']] as const).map(([v, l]) => (
           <button key={String(v)} type="button" aria-pressed={f.fit_for_work === v} onClick={() => set({ fit_for_work: v })}
             className={clsx('min-h-[64px] border-2 text-base font-bold uppercase',
-              f.fit_for_work === v ? (v ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-red-600 bg-red-600 text-white') : 'border-steel-200 bg-white hover:border-steel-400')}>{l}</button>
+              f.fit_for_work === v ? (v ? 'border-ocean bg-ocean text-white' : 'border-red-600 bg-red-600 text-white') : 'border-steel-200 bg-white hover:border-ocean-mid')}>{l}</button>
         ))}
       </div>
       <div className="grid gap-5 sm:grid-cols-2">
@@ -99,7 +99,9 @@ function CheckIn({ today, onDone }: { today: WellbeingCheckin | undefined; onDon
           <Input type="number" inputMode="decimal" min={0} max={24} step={0.5} value={f.sleep_hours ?? ''} onChange={(e) => set({ sleep_hours: e.target.value === '' ? null : Number(e.target.value) })} />
         </Field>
       </div>
-      <Field label="Anything you want to note for yourself"><Textarea className="min-h-[64px]" maxLength={1000} value={f.note ?? ''} onChange={(e) => set({ note: e.target.value })} /></Field>
+      <div className="mt-5">
+        <Field label="Anything you want to note for yourself"><Textarea className="min-h-[64px]" maxLength={1000} value={f.note ?? ''} onChange={(e) => set({ note: e.target.value })} /></Field>
+      </div>
       {(f.fatigue ?? 0) >= 4 || (f.sleep_hours !== null && f.sleep_hours !== undefined && f.sleep_hours < 5) ? (
         <p className="mb-3 border-l-4 border-amber-400 bg-amber-50 p-3 text-sm text-steel-900">Fatigue is a hazard. If you are too tired to work safely, say No above and talk to your supervisor before you start.</p>
       ) : null}
@@ -136,9 +138,14 @@ export default function WellbeingPage() {
 
   return (
     <div>
-      <PageHeader eyebrow="Wellbeing" title="Wellbeing"
-        subtitle="Check in before your shift, and find support for you and your mates. All the services listed are external and confidential."
-        actions={level('wellbeing') >= 4 ? <Link to="/wellbeing/manage"><Button variant="secondary" icon={<Pencil className="h-4 w-4" />}>Manage packs and sessions</Button></Link> : undefined} />
+      <div className="mb-5 flex flex-col gap-4 bg-ocean px-5 py-6 text-white sm:flex-row sm:items-end sm:justify-between sm:px-6">
+        <div className="min-w-0">
+          <p className="mb-1 text-xs font-bold uppercase tracking-[0.12em] text-ocean-tint">Wellbeing</p>
+          <h1 className="text-[1.875rem] text-white sm:text-4xl">How are you going?</h1>
+          <p className="mt-1 max-w-2xl text-sm text-ocean-tint">Check in before your shift, and find support for you and your mates. All the services listed are external and confidential.</p>
+        </div>
+        {level('wellbeing') >= 4 && <Link to="/wellbeing/manage"><Button variant="onDark" icon={<Pencil className="h-4 w-4" />}>Manage packs and sessions</Button></Link>}
+      </div>
 
       {/* Crisis lines: always first */}
       {crisis.length > 0 && (
@@ -162,7 +169,7 @@ export default function WellbeingPage() {
           <Card title="Support" padded={false}>
             <ul className="divide-y divide-steel-100">
               {support.map((r) => (
-                <li key={r.id} className="px-4 py-4">
+                <li key={r.id} className="border-l-[6px] border-ocean bg-ocean-tint px-4 py-4">
                   <p className="text-lg font-bold">{r.title}</p>
                   {r.summary && <p className="mt-1 text-sm text-steel-700">{r.summary}</p>}
                   <div className="mt-3 flex flex-wrap gap-2">

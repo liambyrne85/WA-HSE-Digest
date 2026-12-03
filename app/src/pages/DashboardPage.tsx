@@ -127,13 +127,13 @@ export default function DashboardPage() {
 
       {/* Wellbeing prompt: once a day, private to the person */}
       {can('wellbeing', 2) && data && !checkedInToday && (
-        <Link to="/wellbeing" className="mb-6 flex min-h-[56px] items-center gap-3 border-2 border-steel-200 bg-white px-4 py-3 hover:border-steel-900">
-          <HeartPulse className="h-6 w-6 shrink-0 text-steel-900" />
+        <Link to="/wellbeing" className="mb-6 flex min-h-[56px] items-center gap-3 border-2 border-l-[6px] border-ocean bg-ocean-tint px-4 py-3 hover:bg-white">
+          <HeartPulse className="h-6 w-6 shrink-0 text-ocean" />
           <span className="flex-1">
             <span className="block font-bold text-steel-900">Fit for work today?</span>
             <span className="block text-sm text-steel-600">A 30-second check-in. Only you see your answers.</span>
           </span>
-          <ArrowRight className="h-5 w-5 text-steel-500" />
+          <ArrowRight className="h-5 w-5 text-ocean" />
         </Link>
       )}
 
