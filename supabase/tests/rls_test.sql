@@ -119,7 +119,7 @@ update public.project_members set is_primary = true where profile_id = '13131313
 insert into public.project_members (project_id, profile_id, is_primary) values ('aaaaaaaa-0000-0000-0000-000000000002', '13131313-1313-1313-1313-131313131313', true);
 select tests.assert_count($$select project_id from public.project_members where profile_id = '13131313-1313-1313-1313-131313131313' and is_primary and end_date is null$$, 1, 'a person has one primary project at a time');
 update public.project_members set is_primary = true where profile_id = '13131313-1313-1313-1313-131313131313' and project_id = 'aaaaaaaa-0000-0000-0000-000000000001';
-update public.project_members set start_date = current_date - 5, end_date = current_date - 1 where profile_id = '13131313-1313-1313-1313-131313131313' and project_id = 'aaaaaaaa-0000-0000-0000-000000000002';
+update public.project_members set start_date = current_date - 5, end_date = current_date - 1 where profile_id = '13131313-1313-1313-1313-131313131313' and project_id = 'aaaaaaaa-0000-0000-0000-000000000002' and end_date is null;
 update public.profiles set is_scaffold_inspector = true where id = '33333333-3333-3333-3333-333333333333';
 select tests.assert_count($$select 1 from public.profiles where id = '33333333-3333-3333-3333-333333333333' and is_scaffold_inspector$$, 1, 'admin can mark a competent scaffold inspector');
 select tests.assert_fails($$update public.profiles set role = 'worker' where id = '11111111-1111-1111-1111-111111111111'$$, 'last admin cannot be demoted');
@@ -136,7 +136,7 @@ select tests.login('11111111-1111-1111-1111-111111111111');
 do $$
 declare t uuid;
 begin
-  select id into t from public.form_templates where category = 'plant_prestart' limit 1;
+  select id into t from public.form_templates where name = 'Electrical Equipment Pre-Use Check';
   update public.form_templates set draft_schema = jsonb_set(draft_schema, '{sections,0,title}', '"Plant Details (rev)"') where id = t;
   perform public.publish_form_template(t, 'Renamed section');
   if (select current_version from public.form_templates where id = t) <> 2 then raise exception 'FAIL: expected version 2'; end if;
@@ -155,7 +155,7 @@ set role authenticated;
 select tests.login('12121212-1212-1212-1212-121212121212');
 select tests.assert_count('select * from public.profiles', 9, 'HSET sees everyone');
 select tests.assert_count('select * from public.projects', 2, 'HSET sees all projects');
-select tests.assert_count('select * from public.workflow_rules', 5, 'HSET sees workflow rules');
+select tests.assert_count('select * from public.workflow_rules', 6, 'HSET sees workflow rules (incl. plant compliance)');
 select tests.assert_count('select * from public.job_role_rates', 0, 'HSET cannot see commercial rates');
 select tests.assert_count('select * from public.user_invitations', 0, 'HSET cannot see invitations');
 update public.profiles set role = 'supervisor' where id = '22222222-2222-2222-2222-222222222222'; -- RLS: 0 rows
@@ -175,8 +175,12 @@ select tests.assert_count('select * from public.projects', 1, 'PM sees only assi
 select tests.assert_count('select * from public.worker_tickets', 3, 'PM sees licences of people on their project');
 select tests.assert_count('select * from public.job_role_rates', 0, 'PM cannot see rates');
 select tests.assert_count('select * from public.workflow_rules', 0, 'PM cannot see workflow rules');
-select tests.assert_fails($$insert into public.project_members (project_id, profile_id) values ('aaaaaaaa-0000-0000-0000-000000000002', '13131313-1313-1313-1313-131313131313')$$,
-  'only admins assign people to projects');
+insert into public.project_members (project_id, profile_id) values ('aaaaaaaa-0000-0000-0000-000000000002', '13131313-1313-1313-1313-131313131313');
+select tests.assert_count($$select 1 from public.project_members where profile_id = '13131313-1313-1313-1313-131313131313' and project_id = 'aaaaaaaa-0000-0000-0000-000000000002' and end_date is null$$, 1, 'Managers can add people to projects');
+reset role;
+update public.project_members set start_date = public.perth_today() - 2, end_date = public.perth_today() - 1
+ where profile_id = '13131313-1313-1313-1313-131313131313' and project_id = 'aaaaaaaa-0000-0000-0000-000000000002' and end_date is null;
+set role authenticated;
 reset role;
 
 -- ---------------------------------------------------------------------------
@@ -205,8 +209,10 @@ select tests.assert_count('select * from public.worker_tickets', 1, 'worker sees
 select tests.assert_count('select * from public.project_members', 2, 'worker sees own assignment history');
 select tests.assert_count('select * from public.job_role_rates', 0, 'worker cannot see rates');
 select tests.assert_count('select * from public.user_invitations', 0, 'worker cannot see invitations');
-select tests.assert_count($$select * from public.form_templates where status = 'published'$$, 8, 'worker sees published forms');
+select tests.assert_count($$select * from public.form_templates where status = 'published'$$, 20, 'worker sees published forms');
 select tests.assert_fails($$update public.profiles set role = 'admin' where id = '22222222-2222-2222-2222-222222222222'$$, 'worker cannot self-promote');
+select tests.assert_fails($$insert into public.project_members (project_id, profile_id) values ('aaaaaaaa-0000-0000-0000-000000000002', '13131313-1313-1313-1313-131313131313')$$,
+  'Users cannot assign people to projects');
 update public.profiles set phone = '0400 000 000' where id = '22222222-2222-2222-2222-222222222222';
 select tests.assert_count($$select 1 from public.profiles where phone = '0400 000 000'$$, 1, 'worker can update own contact details');
 insert into public.worker_tickets (profile_id, organization_id, ticket_type) values ('22222222-2222-2222-2222-222222222222', '00000000-0000-0000-0000-00000000000a', 'First Aid');

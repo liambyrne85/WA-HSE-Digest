@@ -12,9 +12,13 @@ select tests.assert_count($$select 1 where public.module_level('scaffold', '1111
   and public.module_level('scaffold', '12121212-1212-1212-1212-121212121212') = 4
   and public.module_level('scaffold', '13131313-1313-1313-1313-131313131313') = 3
   and public.module_level('scaffold', '22222222-2222-2222-2222-222222222222') = 2
-  and public.module_level('audit', '22222222-2222-2222-2222-222222222222') = 0
-  and public.module_level('investigation', '22222222-2222-2222-2222-222222222222') = 0$$, 1,
-  'default levels: admin/HSET full, PM manage, worker contribute, worker no audits/investigations');
+  and public.module_level('audit', '22222222-2222-2222-2222-222222222222') = 2
+  and public.module_level('investigation', '22222222-2222-2222-2222-222222222222') = 0
+  and public.module_level('approvals', '22222222-2222-2222-2222-222222222222') = 0
+  and public.module_level('vehicle', '22222222-2222-2222-2222-222222222222') = 1
+  and public.module_level('vehicle', '13131313-1313-1313-1313-131313131313') = 4
+  and public.module_level('wellbeing', '22222222-2222-2222-2222-222222222222') = 2$$, 1,
+  'default levels: Admin full, Manager manage (plant/projects full), User contribute, no investigations or approvals');
 select tests.assert_count($$select 1 from public.access_profiles where base_role is not null$$, 4, 'one editable default profile per non-admin role');
 
 set role authenticated;
@@ -83,7 +87,7 @@ select tests.login('11111111-1111-1111-1111-111111111111');
 update public.app_modules set enabled = true, label = 'Scaff Register' where key = 'scaffold';
 select tests.assert_fails($$update public.app_modules set label = '' where key = 'scaffold'$$, 'a module needs a name');
 reset role;
-select tests.assert_count($$select 1 from public.audit_log where table_name = 'app_modules'$$, 2, 'module changes are in the history');
+select tests.assert_count($$select 1 from public.audit_log where table_name = 'app_modules' and changed_by is not null$$, 2, 'module changes are in the history');
 
 -- ---------------------------------------------------------------------------
 -- Custom fields

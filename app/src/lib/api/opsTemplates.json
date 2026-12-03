@@ -1,0 +1,2051 @@
+[
+ {
+  "name": "Incident Report",
+  "replaces": "Safety Event Report",
+  "description": "Report an incident or near miss: what happened, who and what was involved, and what was done straight away.",
+  "category": "safety_event",
+  "marker": "q-people",
+  "schema": {
+   "settings": {
+    "requireProject": true,
+    "requireSignOff": false,
+    "kind": "incident"
+   },
+   "sections": [
+    {
+     "id": "s-what",
+     "title": "What happened",
+     "questions": [
+      {
+       "id": "q-when",
+       "label": "Date and time of the incident",
+       "type": "datetime",
+       "required": true,
+       "fieldKey": "record_date"
+      },
+      {
+       "id": "q-type",
+       "label": "Incident type",
+       "type": "dropdown",
+       "required": true,
+       "lookupKey": "event_types"
+      },
+      {
+       "id": "q-sev",
+       "label": "Severity",
+       "type": "dropdown",
+       "required": true,
+       "lookupKey": "severity_levels"
+      },
+      {
+       "id": "q-crit",
+       "label": "Critical risk involved",
+       "type": "dropdown",
+       "required": false,
+       "lookupKey": "critical_risks",
+       "fieldKey": "critical_risk"
+      },
+      {
+       "id": "q-loc",
+       "label": "Exact location",
+       "type": "text",
+       "required": true
+      },
+      {
+       "id": "q-desc",
+       "label": "Description",
+       "type": "text",
+       "required": true,
+       "multiline": true
+      },
+      {
+       "id": "q-photo",
+       "label": "Photos of the scene",
+       "type": "photo",
+       "required": false
+      }
+     ]
+    },
+    {
+     "id": "s-involved",
+     "title": "People and plant involved",
+     "questions": [
+      {
+       "id": "q-people",
+       "label": "People involved",
+       "type": "person",
+       "multiple": true,
+       "required": false
+      },
+      {
+       "id": "q-injured",
+       "label": "Was anyone hurt?",
+       "type": "yes_no",
+       "required": true,
+       "fieldKey": "injury"
+      },
+      {
+       "id": "q-injury",
+       "label": "Injury details and treatment given",
+       "type": "text",
+       "required": false,
+       "multiline": true
+      },
+      {
+       "id": "q-assets",
+       "label": "Plant or equipment involved",
+       "type": "asset",
+       "multiple": true,
+       "required": false
+      }
+     ]
+    },
+    {
+     "id": "s-immediate",
+     "title": "Immediate actions",
+     "questions": [
+      {
+       "id": "q-made-safe",
+       "label": "Area made safe",
+       "type": "yes_no",
+       "required": true
+      },
+      {
+       "id": "q-actions",
+       "label": "Immediate actions taken",
+       "type": "text",
+       "required": true,
+       "multiline": true
+      },
+      {
+       "id": "q-client",
+       "label": "Client notified",
+       "type": "yes_no",
+       "required": false
+      }
+     ]
+    },
+    {
+     "id": "s-investigation",
+     "title": "Investigation",
+     "questions": [
+      {
+       "id": "q-inv",
+       "label": "Does this need an investigation?",
+       "type": "dropdown",
+       "required": true,
+       "fieldKey": "investigation_required",
+       "options": [
+        "Yes",
+        "No",
+        "Not sure – HSE to decide"
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "Hazard Report",
+  "description": "Report a hazard before it hurts someone: what it is, how bad it could be and what you did about it.",
+  "category": "safety_event",
+  "marker": "q-hz-desc",
+  "schema": {
+   "settings": {
+    "requireProject": true,
+    "requireSignOff": false,
+    "kind": "hazard"
+   },
+   "sections": [
+    {
+     "id": "s-hz",
+     "title": "The hazard",
+     "questions": [
+      {
+       "id": "q-hz-date",
+       "label": "Date",
+       "type": "date",
+       "required": true,
+       "fieldKey": "record_date"
+      },
+      {
+       "id": "q-hz-desc",
+       "label": "Describe the hazard",
+       "type": "text",
+       "required": true,
+       "multiline": true
+      },
+      {
+       "id": "q-hz-cat",
+       "label": "Hazard category",
+       "type": "dropdown",
+       "required": true,
+       "lookupKey": "hazard_categories"
+      },
+      {
+       "id": "q-hz-crit",
+       "label": "Critical risk",
+       "type": "dropdown",
+       "required": false,
+       "lookupKey": "critical_risks",
+       "fieldKey": "critical_risk"
+      },
+      {
+       "id": "q-hz-loc",
+       "label": "Exact location",
+       "type": "text",
+       "required": true
+      },
+      {
+       "id": "q-hz-photo",
+       "label": "Photo of the hazard",
+       "type": "photo",
+       "required": false
+      }
+     ]
+    },
+    {
+     "id": "s-hz-risk",
+     "title": "Risk rating",
+     "questions": [
+      {
+       "id": "q-hz-like",
+       "label": "Likelihood",
+       "type": "dropdown",
+       "required": true,
+       "fieldKey": "likelihood",
+       "options": [
+        "1 – Rare",
+        "2 – Unlikely",
+        "3 – Possible",
+        "4 – Likely",
+        "5 – Almost certain"
+       ]
+      },
+      {
+       "id": "q-hz-cons",
+       "label": "Consequence",
+       "type": "dropdown",
+       "required": true,
+       "fieldKey": "consequence",
+       "options": [
+        "1 – Insignificant",
+        "2 – Minor",
+        "3 – Moderate",
+        "4 – Major",
+        "5 – Catastrophic"
+       ]
+      },
+      {
+       "id": "q-hz-rating",
+       "label": "Risk rating",
+       "type": "dropdown",
+       "required": true,
+       "fieldKey": "risk_rating",
+       "options": [
+        "Low",
+        "Medium",
+        "High",
+        "Extreme"
+       ],
+       "helpText": "Likelihood × consequence: 1–4 Low, 5–9 Medium, 10–16 High, 20–25 Extreme. The app fills this in for you."
+      }
+     ]
+    },
+    {
+     "id": "s-hz-control",
+     "title": "Immediate control",
+     "questions": [
+      {
+       "id": "q-hz-control",
+       "label": "What did you do to control it?",
+       "type": "text",
+       "required": true,
+       "multiline": true
+      },
+      {
+       "id": "q-hz-safe",
+       "label": "Is the area safe now?",
+       "type": "yes_no",
+       "required": true,
+       "fieldKey": "made_safe"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "CCV – Falls from Height",
+  "description": "Critical control verification for Falls from Height (BCS-CR-01). Check each control in the field and record any gaps.",
+  "category": "field_leadership",
+  "marker": "q-ccv-fh-1",
+  "schema": {
+   "settings": {
+    "requireProject": true,
+    "requireSignOff": false,
+    "kind": "ccv",
+    "criticalRisk": "BCS-CR-01"
+   },
+   "sections": [
+    {
+     "id": "s-ccv-fh-details",
+     "title": "Verification",
+     "questions": [
+      {
+       "id": "q-ccv-date",
+       "label": "Date",
+       "type": "date",
+       "required": true,
+       "fieldKey": "record_date"
+      },
+      {
+       "id": "q-ccv-task",
+       "label": "Task or work area observed",
+       "type": "text",
+       "required": true
+      },
+      {
+       "id": "q-ccv-crew",
+       "label": "Crew spoken to",
+       "type": "person",
+       "multiple": true,
+       "required": false
+      }
+     ]
+    },
+    {
+     "id": "s-ccv-fh-controls",
+     "title": "Critical controls",
+     "description": "Pass if the control is in place and working. Fail if it is missing or not working.",
+     "questions": [
+      {
+       "id": "q-ccv-fh-1",
+       "label": "Edge protection, handrails or barriers in place where a person could fall 2 m or more",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-fh-2",
+       "label": "Harness, lanyard and anchor rated and inspected; everyone tied off 100% of the time",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-fh-3",
+       "label": "Scaffold tagged safe and inspected in the last 30 days",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-fh-4",
+       "label": "EWP pre-start done and the operator holds the right licence",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-fh-5",
+       "label": "Penetrations and voids covered, fixed down and marked",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-fh-6",
+       "label": "Rescue plan in place for anyone working in a harness",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      }
+     ]
+    },
+    {
+     "id": "s-ccv-fh-result",
+     "title": "Result",
+     "questions": [
+      {
+       "id": "q-ccv-result",
+       "label": "Result",
+       "type": "dropdown",
+       "required": true,
+       "fieldKey": "ccv_result",
+       "options": [
+        "All controls in place",
+        "Gaps found – fixed on the spot",
+        "Gaps found – work stopped"
+       ]
+      },
+      {
+       "id": "q-ccv-gaps",
+       "label": "Gaps found and what was done",
+       "type": "text",
+       "required": false,
+       "multiline": true,
+       "helpText": "Raise an action for anything not fixed on the spot."
+      },
+      {
+       "id": "q-ccv-sig",
+       "label": "Leader signature",
+       "type": "signature",
+       "required": true
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "CCV – Temporary Structural Collapse",
+  "description": "Critical control verification for Temporary Structural Collapse (BCS-CR-02). Check each control in the field and record any gaps.",
+  "category": "field_leadership",
+  "marker": "q-ccv-sc-1",
+  "schema": {
+   "settings": {
+    "requireProject": true,
+    "requireSignOff": false,
+    "kind": "ccv",
+    "criticalRisk": "BCS-CR-02"
+   },
+   "sections": [
+    {
+     "id": "s-ccv-sc-details",
+     "title": "Verification",
+     "questions": [
+      {
+       "id": "q-ccv-date",
+       "label": "Date",
+       "type": "date",
+       "required": true,
+       "fieldKey": "record_date"
+      },
+      {
+       "id": "q-ccv-task",
+       "label": "Task or work area observed",
+       "type": "text",
+       "required": true
+      },
+      {
+       "id": "q-ccv-crew",
+       "label": "Crew spoken to",
+       "type": "person",
+       "multiple": true,
+       "required": false
+      }
+     ]
+    },
+    {
+     "id": "s-ccv-sc-controls",
+     "title": "Critical controls",
+     "description": "Pass if the control is in place and working. Fail if it is missing or not working.",
+     "questions": [
+      {
+       "id": "q-ccv-sc-1",
+       "label": "Scaffold built to its design or drawing and tagged by a competent person",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-sc-2",
+       "label": "Base plates, sole boards and ground conditions checked",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-sc-3",
+       "label": "Ties and bracing in place as designed; none removed without approval",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-sc-4",
+       "label": "Duty and load limits signed at access points and not exceeded",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-sc-5",
+       "label": "Changes made only by licensed scaffolders and re-inspected before use",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-sc-6",
+       "label": "Formwork and propping inspected before loading",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      }
+     ]
+    },
+    {
+     "id": "s-ccv-sc-result",
+     "title": "Result",
+     "questions": [
+      {
+       "id": "q-ccv-result",
+       "label": "Result",
+       "type": "dropdown",
+       "required": true,
+       "fieldKey": "ccv_result",
+       "options": [
+        "All controls in place",
+        "Gaps found – fixed on the spot",
+        "Gaps found – work stopped"
+       ]
+      },
+      {
+       "id": "q-ccv-gaps",
+       "label": "Gaps found and what was done",
+       "type": "text",
+       "required": false,
+       "multiline": true,
+       "helpText": "Raise an action for anything not fixed on the spot."
+      },
+      {
+       "id": "q-ccv-sig",
+       "label": "Leader signature",
+       "type": "signature",
+       "required": true
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "CCV – Dropped or Uncontrolled Objects",
+  "description": "Critical control verification for Dropped or Uncontrolled Objects (BCS-CR-03). Check each control in the field and record any gaps.",
+  "category": "field_leadership",
+  "marker": "q-ccv-do-1",
+  "schema": {
+   "settings": {
+    "requireProject": true,
+    "requireSignOff": false,
+    "kind": "ccv",
+    "criticalRisk": "BCS-CR-03"
+   },
+   "sections": [
+    {
+     "id": "s-ccv-do-details",
+     "title": "Verification",
+     "questions": [
+      {
+       "id": "q-ccv-date",
+       "label": "Date",
+       "type": "date",
+       "required": true,
+       "fieldKey": "record_date"
+      },
+      {
+       "id": "q-ccv-task",
+       "label": "Task or work area observed",
+       "type": "text",
+       "required": true
+      },
+      {
+       "id": "q-ccv-crew",
+       "label": "Crew spoken to",
+       "type": "person",
+       "multiple": true,
+       "required": false
+      }
+     ]
+    },
+    {
+     "id": "s-ccv-do-controls",
+     "title": "Critical controls",
+     "description": "Pass if the control is in place and working. Fail if it is missing or not working.",
+     "questions": [
+      {
+       "id": "q-ccv-do-1",
+       "label": "Tools and equipment at height tethered",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-do-2",
+       "label": "Toeboards, mesh or kick plates fitted on working platforms",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-do-3",
+       "label": "Drop zones below work at height barricaded and signed",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-do-4",
+       "label": "Lifting gear inspected, tagged and in date",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-do-5",
+       "label": "Lift plan in place and a dogger or rigger directing the lift",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-do-6",
+       "label": "Nobody under a suspended load",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      }
+     ]
+    },
+    {
+     "id": "s-ccv-do-result",
+     "title": "Result",
+     "questions": [
+      {
+       "id": "q-ccv-result",
+       "label": "Result",
+       "type": "dropdown",
+       "required": true,
+       "fieldKey": "ccv_result",
+       "options": [
+        "All controls in place",
+        "Gaps found – fixed on the spot",
+        "Gaps found – work stopped"
+       ]
+      },
+      {
+       "id": "q-ccv-gaps",
+       "label": "Gaps found and what was done",
+       "type": "text",
+       "required": false,
+       "multiline": true,
+       "helpText": "Raise an action for anything not fixed on the spot."
+      },
+      {
+       "id": "q-ccv-sig",
+       "label": "Leader signature",
+       "type": "signature",
+       "required": true
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "CCV – Electricity",
+  "description": "Critical control verification for Electricity (BCS-CR-04). Check each control in the field and record any gaps.",
+  "category": "field_leadership",
+  "marker": "q-ccv-el-1",
+  "schema": {
+   "settings": {
+    "requireProject": true,
+    "requireSignOff": false,
+    "kind": "ccv",
+    "criticalRisk": "BCS-CR-04"
+   },
+   "sections": [
+    {
+     "id": "s-ccv-el-details",
+     "title": "Verification",
+     "questions": [
+      {
+       "id": "q-ccv-date",
+       "label": "Date",
+       "type": "date",
+       "required": true,
+       "fieldKey": "record_date"
+      },
+      {
+       "id": "q-ccv-task",
+       "label": "Task or work area observed",
+       "type": "text",
+       "required": true
+      },
+      {
+       "id": "q-ccv-crew",
+       "label": "Crew spoken to",
+       "type": "person",
+       "multiple": true,
+       "required": false
+      }
+     ]
+    },
+    {
+     "id": "s-ccv-el-controls",
+     "title": "Critical controls",
+     "description": "Pass if the control is in place and working. Fail if it is missing or not working.",
+     "questions": [
+      {
+       "id": "q-ccv-el-1",
+       "label": "Portable tools and leads tested, tagged and in date",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-el-2",
+       "label": "RCD protection in use and push-button tested today",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-el-3",
+       "label": "Overhead and underground services located and marked",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-el-4",
+       "label": "Exclusion zones kept from overhead powerlines",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-el-5",
+       "label": "Leads off the ground and protected from damage",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-el-6",
+       "label": "Only licensed electricians working on electrical installations",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      }
+     ]
+    },
+    {
+     "id": "s-ccv-el-result",
+     "title": "Result",
+     "questions": [
+      {
+       "id": "q-ccv-result",
+       "label": "Result",
+       "type": "dropdown",
+       "required": true,
+       "fieldKey": "ccv_result",
+       "options": [
+        "All controls in place",
+        "Gaps found – fixed on the spot",
+        "Gaps found – work stopped"
+       ]
+      },
+      {
+       "id": "q-ccv-gaps",
+       "label": "Gaps found and what was done",
+       "type": "text",
+       "required": false,
+       "multiline": true,
+       "helpText": "Raise an action for anything not fixed on the spot."
+      },
+      {
+       "id": "q-ccv-sig",
+       "label": "Leader signature",
+       "type": "signature",
+       "required": true
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "CCV – Vehicles and Mobile Plant",
+  "description": "Critical control verification for Vehicles and Mobile Plant (BCS-CR-05). Check each control in the field and record any gaps.",
+  "category": "field_leadership",
+  "marker": "q-ccv-vm-1",
+  "schema": {
+   "settings": {
+    "requireProject": true,
+    "requireSignOff": false,
+    "kind": "ccv",
+    "criticalRisk": "BCS-CR-05"
+   },
+   "sections": [
+    {
+     "id": "s-ccv-vm-details",
+     "title": "Verification",
+     "questions": [
+      {
+       "id": "q-ccv-date",
+       "label": "Date",
+       "type": "date",
+       "required": true,
+       "fieldKey": "record_date"
+      },
+      {
+       "id": "q-ccv-task",
+       "label": "Task or work area observed",
+       "type": "text",
+       "required": true
+      },
+      {
+       "id": "q-ccv-crew",
+       "label": "Crew spoken to",
+       "type": "person",
+       "multiple": true,
+       "required": false
+      }
+     ]
+    },
+    {
+     "id": "s-ccv-vm-controls",
+     "title": "Critical controls",
+     "description": "Pass if the control is in place and working. Fail if it is missing or not working.",
+     "questions": [
+      {
+       "id": "q-ccv-vm-1",
+       "label": "Traffic management plan in place and followed",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-vm-2",
+       "label": "Plant pre-start done today with no open critical defects",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-vm-3",
+       "label": "Exclusion zones set up around operating plant",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-vm-4",
+       "label": "Spotter in place where plant works near people",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-vm-5",
+       "label": "Operator holds the right licence and VOC for the plant",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-vm-6",
+       "label": "Seatbelts worn; reversing alarms and beacons working",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      }
+     ]
+    },
+    {
+     "id": "s-ccv-vm-result",
+     "title": "Result",
+     "questions": [
+      {
+       "id": "q-ccv-result",
+       "label": "Result",
+       "type": "dropdown",
+       "required": true,
+       "fieldKey": "ccv_result",
+       "options": [
+        "All controls in place",
+        "Gaps found – fixed on the spot",
+        "Gaps found – work stopped"
+       ]
+      },
+      {
+       "id": "q-ccv-gaps",
+       "label": "Gaps found and what was done",
+       "type": "text",
+       "required": false,
+       "multiline": true,
+       "helpText": "Raise an action for anything not fixed on the spot."
+      },
+      {
+       "id": "q-ccv-sig",
+       "label": "Leader signature",
+       "type": "signature",
+       "required": true
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "CCV – Confined Spaces",
+  "description": "Critical control verification for Confined Spaces (BCS-CR-06). Check each control in the field and record any gaps.",
+  "category": "field_leadership",
+  "marker": "q-ccv-cs-1",
+  "schema": {
+   "settings": {
+    "requireProject": true,
+    "requireSignOff": false,
+    "kind": "ccv",
+    "criticalRisk": "BCS-CR-06"
+   },
+   "sections": [
+    {
+     "id": "s-ccv-cs-details",
+     "title": "Verification",
+     "questions": [
+      {
+       "id": "q-ccv-date",
+       "label": "Date",
+       "type": "date",
+       "required": true,
+       "fieldKey": "record_date"
+      },
+      {
+       "id": "q-ccv-task",
+       "label": "Task or work area observed",
+       "type": "text",
+       "required": true
+      },
+      {
+       "id": "q-ccv-crew",
+       "label": "Crew spoken to",
+       "type": "person",
+       "multiple": true,
+       "required": false
+      }
+     ]
+    },
+    {
+     "id": "s-ccv-cs-controls",
+     "title": "Critical controls",
+     "description": "Pass if the control is in place and working. Fail if it is missing or not working.",
+     "questions": [
+      {
+       "id": "q-ccv-cs-1",
+       "label": "Confined space permit issued and displayed at the entry",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-cs-2",
+       "label": "Atmosphere tested before entry and monitored during the work",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-cs-3",
+       "label": "Standby person posted at the entry the whole time",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-cs-4",
+       "label": "Rescue plan and rescue equipment at the entry",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-cs-5",
+       "label": "Isolations in place for the space",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-cs-6",
+       "label": "Entrants trained and listed on the permit",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      }
+     ]
+    },
+    {
+     "id": "s-ccv-cs-result",
+     "title": "Result",
+     "questions": [
+      {
+       "id": "q-ccv-result",
+       "label": "Result",
+       "type": "dropdown",
+       "required": true,
+       "fieldKey": "ccv_result",
+       "options": [
+        "All controls in place",
+        "Gaps found – fixed on the spot",
+        "Gaps found – work stopped"
+       ]
+      },
+      {
+       "id": "q-ccv-gaps",
+       "label": "Gaps found and what was done",
+       "type": "text",
+       "required": false,
+       "multiline": true,
+       "helpText": "Raise an action for anything not fixed on the spot."
+      },
+      {
+       "id": "q-ccv-sig",
+       "label": "Leader signature",
+       "type": "signature",
+       "required": true
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "CCV – Heat Illness",
+  "description": "Critical control verification for Heat Illness (BCS-CR-07). Check each control in the field and record any gaps.",
+  "category": "field_leadership",
+  "marker": "q-ccv-hi-1",
+  "schema": {
+   "settings": {
+    "requireProject": true,
+    "requireSignOff": false,
+    "kind": "ccv",
+    "criticalRisk": "BCS-CR-07"
+   },
+   "sections": [
+    {
+     "id": "s-ccv-hi-details",
+     "title": "Verification",
+     "questions": [
+      {
+       "id": "q-ccv-date",
+       "label": "Date",
+       "type": "date",
+       "required": true,
+       "fieldKey": "record_date"
+      },
+      {
+       "id": "q-ccv-task",
+       "label": "Task or work area observed",
+       "type": "text",
+       "required": true
+      },
+      {
+       "id": "q-ccv-crew",
+       "label": "Crew spoken to",
+       "type": "person",
+       "multiple": true,
+       "required": false
+      }
+     ]
+    },
+    {
+     "id": "s-ccv-hi-controls",
+     "title": "Critical controls",
+     "description": "Pass if the control is in place and working. Fail if it is missing or not working.",
+     "questions": [
+      {
+       "id": "q-ccv-hi-1",
+       "label": "Cool drinking water at the work area",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-hi-2",
+       "label": "Shade and a cool rest area available",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-hi-3",
+       "label": "Work and rest breaks set for today's forecast temperature",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-hi-4",
+       "label": "Crew checked for signs of heat illness during the shift",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-hi-5",
+       "label": "New and returning workers acclimatising",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-hi-6",
+       "label": "Heavy work planned for the cooler parts of the day",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      }
+     ]
+    },
+    {
+     "id": "s-ccv-hi-result",
+     "title": "Result",
+     "questions": [
+      {
+       "id": "q-ccv-result",
+       "label": "Result",
+       "type": "dropdown",
+       "required": true,
+       "fieldKey": "ccv_result",
+       "options": [
+        "All controls in place",
+        "Gaps found – fixed on the spot",
+        "Gaps found – work stopped"
+       ]
+      },
+      {
+       "id": "q-ccv-gaps",
+       "label": "Gaps found and what was done",
+       "type": "text",
+       "required": false,
+       "multiline": true,
+       "helpText": "Raise an action for anything not fixed on the spot."
+      },
+      {
+       "id": "q-ccv-sig",
+       "label": "Leader signature",
+       "type": "signature",
+       "required": true
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "CCV – Isolation and Unexpected Plant Start-up",
+  "description": "Critical control verification for Isolation and Unexpected Plant Start-up (BCS-CR-08). Check each control in the field and record any gaps.",
+  "category": "field_leadership",
+  "marker": "q-ccv-is-1",
+  "schema": {
+   "settings": {
+    "requireProject": true,
+    "requireSignOff": false,
+    "kind": "ccv",
+    "criticalRisk": "BCS-CR-08"
+   },
+   "sections": [
+    {
+     "id": "s-ccv-is-details",
+     "title": "Verification",
+     "questions": [
+      {
+       "id": "q-ccv-date",
+       "label": "Date",
+       "type": "date",
+       "required": true,
+       "fieldKey": "record_date"
+      },
+      {
+       "id": "q-ccv-task",
+       "label": "Task or work area observed",
+       "type": "text",
+       "required": true
+      },
+      {
+       "id": "q-ccv-crew",
+       "label": "Crew spoken to",
+       "type": "person",
+       "multiple": true,
+       "required": false
+      }
+     ]
+    },
+    {
+     "id": "s-ccv-is-controls",
+     "title": "Critical controls",
+     "description": "Pass if the control is in place and working. Fail if it is missing or not working.",
+     "questions": [
+      {
+       "id": "q-ccv-is-1",
+       "label": "Isolation permit in place and every energy source identified",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-is-2",
+       "label": "Personal locks and danger tags fitted by each worker",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-is-3",
+       "label": "Isolation proven (try-start or test for dead) before work starts",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-is-4",
+       "label": "Stored energy released or restrained",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-is-5",
+       "label": "Isolation points marked and recorded on the permit",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-ccv-is-6",
+       "label": "Locks removed only by their owners at handback",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      }
+     ]
+    },
+    {
+     "id": "s-ccv-is-result",
+     "title": "Result",
+     "questions": [
+      {
+       "id": "q-ccv-result",
+       "label": "Result",
+       "type": "dropdown",
+       "required": true,
+       "fieldKey": "ccv_result",
+       "options": [
+        "All controls in place",
+        "Gaps found – fixed on the spot",
+        "Gaps found – work stopped"
+       ]
+      },
+      {
+       "id": "q-ccv-gaps",
+       "label": "Gaps found and what was done",
+       "type": "text",
+       "required": false,
+       "multiline": true,
+       "helpText": "Raise an action for anything not fixed on the spot."
+      },
+      {
+       "id": "q-ccv-sig",
+       "label": "Leader signature",
+       "type": "signature",
+       "required": true
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "General Workplace Inspection",
+  "description": "Walk the site and check access, work at height, plant, electrical, substances, fire and amenities.",
+  "category": "audit",
+  "marker": "q-gi-access",
+  "schema": {
+   "settings": {
+    "requireProject": true,
+    "requireSignOff": true,
+    "kind": "inspection"
+   },
+   "sections": [
+    {
+     "id": "s-gi-house",
+     "title": "Access and housekeeping",
+     "questions": [
+      {
+       "id": "q-gi-access",
+       "label": "Access and exit routes clear and marked",
+       "type": "pass_fail_na",
+       "required": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-gi-house",
+       "label": "Work areas tidy; no trip hazards",
+       "type": "pass_fail_na",
+       "required": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-gi-light",
+       "label": "Lighting enough for the work",
+       "type": "pass_fail_na",
+       "required": true
+      },
+      {
+       "id": "q-gi-signs",
+       "label": "Safety signs and site rules displayed",
+       "type": "pass_fail_na",
+       "required": true
+      }
+     ]
+    },
+    {
+     "id": "s-gi-height",
+     "title": "Work at height and scaffolds",
+     "questions": [
+      {
+       "id": "q-gi-scaff",
+       "label": "Scaffolds tagged and inspected in the last 30 days",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-gi-edges",
+       "label": "Open edges and penetrations protected",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-gi-ladders",
+       "label": "Ladders industrial rated, in good condition and secured",
+       "type": "pass_fail_na",
+       "required": true,
+       "photoOnFail": true
+      }
+     ]
+    },
+    {
+     "id": "s-gi-plant",
+     "title": "Plant and electrical",
+     "questions": [
+      {
+       "id": "q-gi-prestart",
+       "label": "Plant pre-starts done today",
+       "type": "pass_fail_na",
+       "required": true
+      },
+      {
+       "id": "q-gi-tags",
+       "label": "Electrical tools and leads tested and tagged in date",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-gi-rcd",
+       "label": "RCDs in use",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true
+      },
+      {
+       "id": "q-gi-zones",
+       "label": "Exclusion zones around operating plant",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      }
+     ]
+    },
+    {
+     "id": "s-gi-subs",
+     "title": "Hazardous substances and fire",
+     "questions": [
+      {
+       "id": "q-gi-sds",
+       "label": "Chemicals labelled with SDS on site",
+       "type": "pass_fail_na",
+       "required": true
+      },
+      {
+       "id": "q-gi-fire",
+       "label": "Fire extinguishers in date and accessible",
+       "type": "pass_fail_na",
+       "required": true
+      },
+      {
+       "id": "q-gi-spill",
+       "label": "Spill kit available",
+       "type": "pass_fail_na",
+       "required": true
+      }
+     ]
+    },
+    {
+     "id": "s-gi-amen",
+     "title": "Amenities and first aid",
+     "questions": [
+      {
+       "id": "q-gi-water",
+       "label": "Cool drinking water available",
+       "type": "pass_fail_na",
+       "required": true
+      },
+      {
+       "id": "q-gi-amen",
+       "label": "Toilets, crib room and shade clean and usable",
+       "type": "pass_fail_na",
+       "required": true
+      },
+      {
+       "id": "q-gi-fa",
+       "label": "First aid kit stocked; first aiders known",
+       "type": "pass_fail_na",
+       "required": true
+      },
+      {
+       "id": "q-gi-emerg",
+       "label": "Emergency plan and muster point displayed",
+       "type": "pass_fail_na",
+       "required": true
+      }
+     ]
+    },
+    {
+     "id": "s-gi-close",
+     "title": "Close-out",
+     "questions": [
+      {
+       "id": "q-gi-notes",
+       "label": "General observations",
+       "type": "text",
+       "required": false,
+       "multiline": true
+      },
+      {
+       "id": "q-gi-photo",
+       "label": "Site overview photo",
+       "type": "photo",
+       "required": true
+      },
+      {
+       "id": "q-gi-sig",
+       "label": "Inspector signature",
+       "type": "signature",
+       "required": true
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "Ladder Pre-Use Check",
+  "description": "Check a ladder before you use it.",
+  "category": "plant_prestart",
+  "marker": "q-l-stiles",
+  "schema": {
+   "settings": {
+    "requireProject": true,
+    "requireVehicle": true,
+    "requireSignOff": false,
+    "assetCategory": "ladder",
+    "kind": "prestart"
+   },
+   "sections": [
+    {
+     "id": "s-l-check",
+     "title": "Condition",
+     "questions": [
+      {
+       "id": "q-l-stiles",
+       "label": "Stiles straight with no cracks, dents or corrosion",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-l-rungs",
+       "label": "Rungs or steps tight, clean and not bent",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-l-feet",
+       "label": "Feet and non-slip pads in place",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true
+      },
+      {
+       "id": "q-l-braces",
+       "label": "Spreaders, locks and braces work (step and extension ladders)",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true
+      },
+      {
+       "id": "q-l-label",
+       "label": "Industrial rating and load label readable",
+       "type": "pass_fail_na",
+       "required": true
+      }
+     ]
+    },
+    {
+     "id": "s-l-setup",
+     "title": "Set-up",
+     "questions": [
+      {
+       "id": "q-l-ground",
+       "label": "On firm, level ground",
+       "type": "pass_fail_na",
+       "required": true
+      },
+      {
+       "id": "q-l-secure",
+       "label": "Secured at the top or footed by a second person",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true
+      },
+      {
+       "id": "q-l-angle",
+       "label": "Extension ladder at 1 in 4 and 1 m above the landing",
+       "type": "pass_fail_na",
+       "required": true
+      }
+     ]
+    },
+    {
+     "id": "s-l-sign",
+     "title": "User",
+     "questions": [
+      {
+       "id": "q-l-fit",
+       "label": "The ladder is safe to use and right for the task",
+       "type": "yes_no",
+       "required": true,
+       "critical": true
+      },
+      {
+       "id": "q-l-sig",
+       "label": "Signature",
+       "type": "signature",
+       "required": true
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "Electrical Equipment Pre-Use Check",
+  "description": "Check portable tools, leads and RCDs before use.",
+  "category": "plant_prestart",
+  "marker": "q-e-tag",
+  "schema": {
+   "settings": {
+    "requireProject": true,
+    "requireVehicle": true,
+    "requireSignOff": false,
+    "assetCategory": "electrical",
+    "kind": "prestart"
+   },
+   "sections": [
+    {
+     "id": "s-e-check",
+     "title": "Condition",
+     "questions": [
+      {
+       "id": "q-e-tag",
+       "label": "Test and tag in date",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-e-lead",
+       "label": "Lead and plug undamaged; no exposed wires, joins or tape",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-e-case",
+       "label": "Casing undamaged",
+       "type": "pass_fail_na",
+       "required": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-e-guard",
+       "label": "Guards fitted and working",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true
+      },
+      {
+       "id": "q-e-switch",
+       "label": "On/off switch works",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true
+      },
+      {
+       "id": "q-e-rcd",
+       "label": "RCD push-button tested today",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true
+      }
+     ]
+    },
+    {
+     "id": "s-e-sign",
+     "title": "User",
+     "questions": [
+      {
+       "id": "q-e-fit",
+       "label": "The equipment is safe to use",
+       "type": "yes_no",
+       "required": true,
+       "critical": true
+      },
+      {
+       "id": "q-e-sig",
+       "label": "Signature",
+       "type": "signature",
+       "required": true
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "Daily Plant Pre-Start – Earthmoving",
+  "replaces": "Daily Plant Pre-Start – Earthmoving",
+  "description": "Operator pre-start for excavators, loaders, dozers and other mobile plant.",
+  "category": "plant_prestart",
+  "marker": "\"assetCategory\":\"mobile_plant\"",
+  "schema": {
+   "settings": {
+    "requireProject": true,
+    "requireSignOff": true,
+    "assetCategory": "mobile_plant",
+    "kind": "prestart"
+   },
+   "sections": [
+    {
+     "id": "s-details",
+     "title": "Plant Details",
+     "questions": [
+      {
+       "id": "q-plant",
+       "label": "Plant category",
+       "type": "dropdown",
+       "required": true,
+       "lookupKey": "plant_categories"
+      },
+      {
+       "id": "q-fleet",
+       "label": "Fleet / asset number",
+       "type": "text",
+       "required": true
+      },
+      {
+       "id": "q-hours",
+       "label": "Hour meter reading",
+       "type": "number",
+       "required": true,
+       "unit": "hrs"
+      }
+     ]
+    },
+    {
+     "id": "s-walk",
+     "title": "Walk-around Inspection",
+     "questions": [
+      {
+       "id": "q-fluids",
+       "label": "Engine oil, coolant & hydraulic levels OK",
+       "type": "pass_fail_na",
+       "required": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-leaks",
+       "label": "No visible leaks or damaged hoses",
+       "type": "pass_fail_na",
+       "required": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-tracks",
+       "label": "Tracks / tyres & undercarriage condition",
+       "type": "pass_fail_na",
+       "required": true,
+       "photoOnFail": true
+      },
+      {
+       "id": "q-glass",
+       "label": "Windows, mirrors & cameras clean and undamaged",
+       "type": "pass_fail_na",
+       "required": true
+      }
+     ]
+    },
+    {
+     "id": "s-cab",
+     "title": "In-Cab & Safety Systems",
+     "questions": [
+      {
+       "id": "q-seatbelt",
+       "label": "Seatbelt functional",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true
+      },
+      {
+       "id": "q-alarm",
+       "label": "Reversing alarm & beacon operational",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true
+      },
+      {
+       "id": "q-brakes",
+       "label": "Service & park brakes tested",
+       "type": "pass_fail_na",
+       "required": true,
+       "critical": true
+      },
+      {
+       "id": "q-fire",
+       "label": "Fire extinguisher present and tagged",
+       "type": "yes_no",
+       "required": true
+      }
+     ]
+    },
+    {
+     "id": "s-sign",
+     "title": "Operator Sign-off",
+     "questions": [
+      {
+       "id": "q-fit",
+       "label": "I am fit for work and the plant is safe to operate",
+       "type": "yes_no",
+       "required": true
+      },
+      {
+       "id": "q-sig",
+       "label": "Operator signature",
+       "type": "signature",
+       "required": true
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "Daily Work Log",
+  "replaces": "Daily Field Report",
+  "description": "Shift log: pre-starts, crew, plant, task progress, delays and notes.",
+  "category": "daily_field_report",
+  "marker": "q-tasks",
+  "schema": {
+   "settings": {
+    "requireProject": true,
+    "requireSignOff": true,
+    "kind": "worklog"
+   },
+   "sections": [
+    {
+     "id": "s-shift",
+     "title": "Shift",
+     "questions": [
+      {
+       "id": "q-shift",
+       "label": "Shift",
+       "type": "dropdown",
+       "required": true,
+       "options": [
+        "Day",
+        "Night"
+       ]
+      },
+      {
+       "id": "q-weather",
+       "label": "Weather",
+       "type": "dropdown",
+       "required": true,
+       "options": [
+        "Fine",
+        "Hot (over 35°C)",
+        "Wet",
+        "Windy",
+        "Storm / lightning"
+       ]
+      },
+      {
+       "id": "q-prestarts",
+       "label": "All plant pre-starts done before work started?",
+       "type": "yes_no",
+       "required": true,
+       "fieldKey": "prestarts_done"
+      },
+      {
+       "id": "q-prestart-notes",
+       "label": "Pre-start and toolbox notes",
+       "type": "text",
+       "required": false,
+       "multiline": true
+      }
+     ]
+    },
+    {
+     "id": "s-crew",
+     "title": "Crew and hours",
+     "questions": [
+      {
+       "id": "q-crew",
+       "label": "Crew on site",
+       "type": "table",
+       "required": true,
+       "columns": [
+        {
+         "id": "name",
+         "label": "Name",
+         "type": "text"
+        },
+        {
+         "id": "role",
+         "label": "Role",
+         "type": "text"
+        },
+        {
+         "id": "hours",
+         "label": "Hours",
+         "type": "number"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "s-plant",
+     "title": "Plant and equipment",
+     "questions": [
+      {
+       "id": "q-plant-assets",
+       "label": "Plant used",
+       "type": "asset",
+       "multiple": true,
+       "required": false
+      },
+      {
+       "id": "q-plant",
+       "label": "Plant hours",
+       "type": "table",
+       "required": false,
+       "columns": [
+        {
+         "id": "plant",
+         "label": "Plant / fleet no.",
+         "type": "text"
+        },
+        {
+         "id": "plant_hours",
+         "label": "Hours",
+         "type": "number"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "s-progress",
+     "title": "Task progress",
+     "questions": [
+      {
+       "id": "q-tasks",
+       "label": "Tasks",
+       "type": "table",
+       "required": false,
+       "columns": [
+        {
+         "id": "task",
+         "label": "Task",
+         "type": "text"
+        },
+        {
+         "id": "location",
+         "label": "Area",
+         "type": "text"
+        },
+        {
+         "id": "progress",
+         "label": "% complete",
+         "type": "number"
+        }
+       ]
+      },
+      {
+       "id": "q-work",
+       "label": "Work completed",
+       "type": "text",
+       "required": true,
+       "multiline": true
+      },
+      {
+       "id": "q-photos",
+       "label": "Progress photos",
+       "type": "photo",
+       "required": false
+      }
+     ]
+    },
+    {
+     "id": "s-delays",
+     "title": "Delays and notes",
+     "questions": [
+      {
+       "id": "q-delay-type",
+       "label": "Main delay",
+       "type": "dropdown",
+       "required": true,
+       "fieldKey": "delay_type",
+       "options": [
+        "None",
+        "Weather",
+        "Client or permit",
+        "Plant breakdown",
+        "Materials",
+        "Access",
+        "Other"
+       ]
+      },
+      {
+       "id": "q-delay-hours",
+       "label": "Hours lost",
+       "type": "number",
+       "required": false,
+       "unit": "hrs",
+       "fieldKey": "delay_hours"
+      },
+      {
+       "id": "q-delays",
+       "label": "Delays, issues and notes",
+       "type": "text",
+       "required": false,
+       "multiline": true
+      }
+     ]
+    },
+    {
+     "id": "s-sign",
+     "title": "Safety and sign-off",
+     "questions": [
+      {
+       "id": "q-incidents",
+       "label": "Were there any incidents or near misses this shift?",
+       "type": "yes_no",
+       "required": true,
+       "helpText": "If yes, also log an Incident Report."
+      },
+      {
+       "id": "q-sig",
+       "label": "Supervisor signature",
+       "type": "signature",
+       "required": true
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "name": "Vehicle Pre-Start",
+  "replaces": "Vehicle Pre-Start",
+  "description": "Daily pre-start for utes, trucks and HIABs on the plant register.",
+  "category": "plant_prestart",
+  "marker": "\"assetCategory\":\"vehicle\"",
+  "schema": null,
+  "schemaPatch": {
+   "settings": {
+    "requireProject": true,
+    "requireVehicle": true,
+    "requireSignOff": false,
+    "assetCategory": "vehicle",
+    "kind": "prestart"
+   }
+  }
+ }
+]
