@@ -34,26 +34,43 @@ const linkCls = (isActive: boolean, rail?: boolean) => clsx(
 );
 
 /** Grouped, collapsible menu. In rail mode (desktop, collapsed) only icons show; a group icon opens the full menu at that group. */
+/** The person's menu: the short Users' menu, or the full grouped one (plus anything an Admin added for Users). */
+function useMenu(): NavEntry[] {
+  const auth = useAuth();
+  const { settings } = useTheme();
+  return auth.role ? navFor(auth.role, auth, settings.worker_menu ?? []) : [];
+}
+
+const under = (path: string, to: string) => (to === '/' ? path === '/' : path === to || path.startsWith(`${to}/`));
+/** Is this menu item "here"? The closest item to the current page wins; otherwise an item that owns the page (`also`). */
+const isHere = (n: NavEntry, path: string, all: NavEntry[]) => {
+  const best = all.filter((x) => under(path, x.to)).sort((x, y) => y.to.length - x.to.length)[0];
+  if (best) return best.to === n.to;
+  return !!n.also?.some((a) => under(path, a));
+};
+
 function NavList({ items, onNavigate, rail, onExpand }: { items: NavEntry[]; onNavigate?: () => void; rail?: boolean; onExpand?: (g: NavGroup) => void }) {
   const location = useLocation();
   const groups = groupedNav(items);
-  const isIn = (g: { items: NavEntry[] }) => g.items.some((i) => (i.to === '/' ? location.pathname === '/' : location.pathname === i.to || location.pathname.startsWith(`${i.to}/`)));
+  const isIn = (g: { items: NavEntry[] }) => g.items.some((i) => isHere(i, location.pathname, items));
   const [open, setOpen] = useState<Record<string, boolean>>(() => readJson(NAV_OPEN_KEY, {}));
   useEffect(() => {
-    // the group holding the current page stays open
+    // The group holding the current page opens by itself; the others fold away so the menu stays short.
     const g = groups.find((x) => x.label && x.items.length > 1 && isIn(x));
-    if (g && !open[g.group]) setOpen((o) => ({ ...o, [g.group]: true }));
+    if (g) setOpen({ [g.group]: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pathname]);
-  const toggle = (g: string) => setOpen((o) => { const n = { ...o, [g]: !o[g] }; writeJson(NAV_OPEN_KEY, n); return n; });
+  // One group open at a time.
+  const toggle = (g: string) => setOpen((o) => { const n = o[g] ? {} : { [g]: true }; writeJson(NAV_OPEN_KEY, n); return n; });
 
   const link = (n: NavEntry, nested?: boolean) => (
     <li key={n.to}>
-      <NavLink to={n.to} end={n.to === '/' || n.to === '/people'} onClick={onNavigate} title={rail ? n.label : undefined} aria-label={rail ? n.label : undefined}
-        className={({ isActive }) => clsx(linkCls(isActive, rail), nested && !rail && 'pl-11 text-[14px]')}>
+      <Link to={n.to} onClick={onNavigate} title={rail ? n.label : undefined} aria-label={rail ? n.label : undefined}
+        aria-current={isHere(n, location.pathname, items) ? 'page' : undefined}
+        className={clsx(linkCls(isHere(n, location.pathname, items), rail), nested && !rail && 'pl-11 text-[14px]')}>
         {(!nested || rail) && <n.icon className="h-5 w-5 shrink-0" />}
         {!rail && <span className="flex-1 truncate">{n.label}</span>}
-      </NavLink>
+      </Link>
     </li>
   );
 
@@ -274,6 +291,7 @@ function QuickLogSheet({ open, onClose }: { open: boolean; onClose: () => void }
 function MobileMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
   const auth = useAuth();
   const { role, signOut } = auth;
+  const menu = useMenu();
   if (!open || !role) return null;
   return (
     <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
@@ -287,7 +305,7 @@ function MobileMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
         </div>
         <div className="mb-3 rounded-xl bg-steel-800 p-3"><UserChip /></div>
         {api.mode === 'demo' && <div className="mb-4"><RoleSwitcher dark /></div>}
-        <div className="flex-1 overflow-y-auto"><NavList items={navFor(role, auth)} onNavigate={onClose} /></div>
+        <div className="flex-1 overflow-y-auto"><NavList items={menu} onNavigate={onClose} /></div>
         <button onClick={() => { onClose(); void signOut(); }} className="mt-4 flex min-h-[48px] items-center gap-3 rounded-lg px-3 font-semibold text-steel-300 hover:bg-steel-800 hover:text-white">
           <LogOut className="h-5 w-5" /> Sign out
         </button>
@@ -297,28 +315,28 @@ function MobileMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
 }
 
 function BottomNav({ onQuick, onMenu }: { onQuick: () => void; onMenu: () => void }) {
-  const auth = useAuth();
+  const location = useLocation();
   const item = 'flex min-h-[60px] flex-1 flex-col items-center justify-center gap-1 text-[11px] font-bold uppercase tracking-wide';
-  const cls = ({ isActive }: { isActive: boolean }) => clsx(item, isActive ? 'text-steel-900 shadow-[inset_0_-3px_0_rgb(var(--hivis-500))]' : 'text-steel-500');
-  const navItems = navFor(auth.role!, auth);
+  const navItems = useMenu();
+  const cls = (n: NavEntry) => () => clsx(item, isHere(n, location.pathname, navItems) ? 'text-steel-900 shadow-[inset_0_-3px_0_rgb(var(--hivis-500))]' : 'text-steel-500');
   // Two shortcuts either side of the + button: the first modules in the person's menu.
   const prefer = ['/safety', '/actions', '/plant', '/prestart', '/scaffolds'];
   const shortcuts = prefer.map((to) => navItems.find((n) => n.to === to)).filter((n): n is NavEntry => !!n).slice(0, 2);
   const [S1, S2] = shortcuts;
-  const HomeIcon = navItems.find((n) => n.to === '/')!.icon;
-  const short = (label: string) => (label.length > 11 ? label.split(/[\s&]+/)[0]! : label);
+  const home = navItems.find((n) => n.to === '/')!;
+  const short = (n: NavEntry) => n.short ?? (n.label.length > 11 ? n.label.split(/[\s&]+/)[0]! : n.label);
   return (
     <nav className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t-2 border-steel-200 bg-white lg:hidden print:hidden" aria-label="Primary">
       <div className="mx-auto flex max-w-lg items-stretch">
-        <NavLink to="/" end className={cls}><HomeIcon className="h-6 w-6" />Home</NavLink>
-        {S1 && <NavLink to={S1.to} className={cls}><S1.icon className="h-6 w-6" />{short(S1.label)}</NavLink>}
+        <NavLink to="/" end className={cls(home)}><home.icon className="h-6 w-6" />Home</NavLink>
+        {S1 && <NavLink to={S1.to} className={cls(S1)}><S1.icon className="h-6 w-6" />{short(S1)}</NavLink>}
         <div className="flex flex-1 items-start justify-center">
           <button onClick={onQuick} aria-label="Quick log"
             className="-mt-6 flex h-16 w-16 items-center justify-center border-t-4 border-hivis-500 bg-steel-900 text-white ring-4 ring-white active:bg-steel-700">
             <Plus className="h-8 w-8" strokeWidth={3} />
           </button>
         </div>
-        {S2 && <NavLink to={S2.to} className={cls}><S2.icon className="h-6 w-6" />{short(S2.label)}</NavLink>}
+        {S2 && <NavLink to={S2.to} className={cls(S2)}><S2.icon className="h-6 w-6" />{short(S2)}</NavLink>}
         <button onClick={onMenu} className={clsx(item, 'text-steel-500')}><Menu className="h-6 w-6" />More</button>
       </div>
     </nav>
@@ -331,12 +349,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [quick, setQuick] = useState(false);
   const [menu, setMenu] = useState(false);
   const [rail, setRail] = useState<boolean>(() => readJson(RAIL_KEY, false));
+  const items = useMenu();
   const location = useLocation();
   useEffect(() => { window.scrollTo(0, 0); }, [location.pathname]);
   if (!role) return null;
   const setRailMode = (v: boolean) => { setRail(v); writeJson(RAIL_KEY, v); };
   const expandTo = (g: NavGroup) => {
-    writeJson(NAV_OPEN_KEY, { ...readJson<Record<string, boolean>>(NAV_OPEN_KEY, {}), [g]: true });
+    writeJson(NAV_OPEN_KEY, { [g]: true });
     setRailMode(false);
   };
 
@@ -351,7 +370,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {rail ? <PanelLeftOpen className="h-5 w-5" /> : <PanelLeftClose className="h-5 w-5" />}
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto overflow-x-hidden pr-0.5"><NavList key={rail ? 'rail' : 'full'} items={navFor(role, auth)} rail={rail} onExpand={expandTo} /></div>
+        <div className="flex-1 overflow-y-auto overflow-x-hidden pr-0.5"><NavList key={rail ? 'rail' : 'full'} items={items} rail={rail} onExpand={expandTo} /></div>
         <div className={clsx('mt-4 bg-steel-800', rail ? 'p-1.5' : 'p-3')}>
           <div className={clsx('flex items-center gap-2', rail ? 'flex-col' : 'justify-between')}>
             <UserChip compact={rail} />

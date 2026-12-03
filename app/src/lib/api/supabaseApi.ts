@@ -722,9 +722,11 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
     },
     async saveSettings(patch) {
       const { company_name, primary_color, accent_color, dark_color, logo_url, scaffold_min_licence, email_from, app_url,
-        qr_requires_login, tag_label_size, tag_custom_width_mm, tag_custom_height_mm } = patch;
+        qr_requires_login, tag_label_size, tag_custom_width_mm, tag_custom_height_mm,
+        home_tiles, worker_menu, action_due_days, investigation_due_days, defect_due_days } = patch;
       const clean = Object.fromEntries(Object.entries({ company_name, primary_color, accent_color, dark_color, logo_url, scaffold_min_licence, email_from, app_url,
-        qr_requires_login, tag_label_size, tag_custom_width_mm, tag_custom_height_mm }).filter(([, v]) => v !== undefined));
+        qr_requires_login, tag_label_size, tag_custom_width_mm, tag_custom_height_mm,
+        home_tiles, worker_menu, action_due_days, investigation_due_days, defect_due_days }).filter(([, v]) => v !== undefined));
       return unwrap(await sb.from('app_settings').update({ ...clean, updated_by: await uid() }).eq('id', 1).select().single()) as AppSettings;
     },
     async uploadLogo(file) {

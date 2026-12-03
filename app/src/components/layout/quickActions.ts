@@ -23,38 +23,36 @@ export interface QuickAction {
 
 /** Every tile an Admin can put on Home. */
 export const TILES: QuickAction[] = [
-  { key: 'log_event', label: 'Log Safety Form', description: 'Incident, hazard, CCV or inspection', to: '/safety?new=1', icon: ShieldAlert, module: 'safety_event', min: 2, accent: true },
-  { key: 'new_prestart', label: 'New Pre-Start', description: 'Plant, vehicle, ladder or electrical', to: '/prestart?new=1', icon: Wrench, module: 'plant_prestart', min: 2 },
-  { key: 'raise_action', label: 'Raise Action', description: 'Assign a follow-up to someone', to: '/actions?new=1', icon: ListPlus, module: 'action', min: 2 },
-  { key: 'hazard', label: 'Report Hazard', description: 'Something that could hurt someone', to: '/hazards?new=1', icon: AlertTriangle, module: 'safety_event', min: 2 },
-  { key: 'checkin', label: 'Wellbeing', description: 'Fit-for-work check-in and support', to: '/wellbeing', icon: HeartPulse, module: 'wellbeing', min: 2, tone: 'ocean' },
-  { key: 'scaffolds', label: 'Scaffolds', description: 'Status, inspect, tag defects', to: '/scaffolds', icon: Construction, module: 'scaffold' },
-  { key: 'prestart', label: 'Plant Register', description: 'Pick an item and check it', to: '/plant', icon: Truck, module: 'plant_prestart', min: 2 },
-  { key: 'take5', label: 'Take 5', description: 'Step-back risk check', to: '/risk?new=1', icon: ShieldCheck, module: 'risk_assessment', min: 2 },
-  { key: 'new_dfr', label: 'New Daily Work Log', description: 'Crew, tasks, plant and delays', to: '/dfr?new=1', icon: FileText, module: 'daily_field_report', min: 2 },
-  { key: 'timesheet', label: 'New Timesheet', description: 'Hours worked', to: '/timesheets?new=1', icon: Clock, module: 'timesheet', min: 2 },
-  { key: 'leadership', label: 'Field Leadership', description: 'Toolbox talk, safety walk, CCV', to: '/leadership?new=1', icon: Target, module: 'field_leadership', min: 2 },
-  { key: 'audit', label: 'Start Inspection', description: 'Site or workplace inspection', to: '/audits?new=1', icon: ClipboardCheck, module: 'audit', min: 2 },
-  { key: 'approvals', label: 'Approvals', description: 'Waiting for your decision', to: '/approvals', icon: CheckSquare, module: 'approvals' },
+  { key: 'log_event', label: 'Report an incident or hazard', description: 'Or a CCV, inspection or Take 5', to: '/safety?new=1', icon: ShieldAlert, module: 'safety_event', min: 2, accent: true },
+  { key: 'new_prestart', label: 'Start a pre-start', description: 'Plant, vehicle, ladder or electrical', to: '/prestart?new=1', icon: Wrench, module: 'plant_prestart', min: 2 },
+  { key: 'raise_action', label: 'Raise an action', description: 'Assign a follow-up to someone', to: '/actions?new=1', icon: ListPlus, module: 'action', min: 2 },
+  { key: 'hazard', label: 'Report a hazard', description: 'Something that could hurt someone', to: '/hazards?new=1', icon: AlertTriangle, module: 'safety_event', min: 2 },
+  { key: 'checkin', label: 'Wellbeing check-in', description: 'Fit for work today? Support and resources', to: '/wellbeing', icon: HeartPulse, module: 'wellbeing', min: 2, tone: 'ocean' },
+  { key: 'scaffolds', label: 'Scaffold register', description: 'Status, inspect, tag defects', to: '/scaffolds', icon: Construction, module: 'scaffold' },
+  { key: 'prestart', label: 'Plant register', description: 'Pick an item and check it', to: '/plant', icon: Truck, module: 'plant_prestart', min: 2 },
+  { key: 'take5', label: 'Do a Take 5', description: 'Step-back risk check', to: '/risk?new=1', icon: ShieldCheck, module: 'risk_assessment', min: 2 },
+  { key: 'new_dfr', label: 'Start a daily work log', description: 'Crew, tasks, plant and delays', to: '/dfr?new=1', icon: FileText, module: 'daily_field_report', min: 2 },
+  { key: 'timesheet', label: 'Fill in a timesheet', description: 'Hours worked', to: '/timesheets?new=1', icon: Clock, module: 'timesheet', min: 2 },
+  { key: 'leadership', label: 'Record field leadership', description: 'Toolbox talk, safety walk, CCV', to: '/leadership?new=1', icon: Target, module: 'field_leadership', min: 2 },
+  { key: 'audit', label: 'Start an inspection', description: 'Site or workplace inspection', to: '/audits?new=1', icon: ClipboardCheck, module: 'audit', min: 2 },
+  { key: 'approvals', label: 'Review approvals', description: 'Waiting for your decision', to: '/approvals', icon: CheckSquare, module: 'approvals' },
   { key: 'actions', label: 'My Actions', description: 'Actions assigned to you', to: '/actions', icon: ListChecks, module: 'action' },
   { key: 'investigations', label: 'Investigations', description: 'Open and in review', to: '/investigations', icon: Search, module: 'investigation' },
-  { key: 'vehicles', label: 'Plant & Equipment', description: 'Register, compliance and services', to: '/plant', icon: Car, module: 'vehicle' },
-  { key: 'training', label: 'My Training', description: 'Tickets, licences, inductions and VOCs', to: '/training', icon: GraduationCap, module: 'training' },
+  { key: 'vehicles', label: 'Plant & equipment', description: 'Register, compliance and services', to: '/plant', icon: Car, module: 'vehicle' },
+  { key: 'training', label: 'My Training', description: 'Tickets, licences and courses', to: '/training', icon: GraduationCap, module: 'training' },
   { key: 'crew', label: 'My Team', description: 'People and licences on your projects', to: '/people', icon: Users, module: 'people' },
-  { key: 'template', label: 'New Template', description: 'Checklist or form', to: '/admin/templates?new=1', icon: LayoutTemplate, leader: true },
+  { key: 'template', label: 'Build a form template', description: 'Checklist or form', to: '/admin/templates?new=1', icon: LayoutTemplate, leader: true },
 ];
 
-/** Built-in Home tiles per role (used until an Admin sets their own). */
+/** Built-in tiles per role (used until an Admin sets their own). The first three are the big buttons
+ *  at the top of Home; all of them are in the + menu on phones. */
 export const DEFAULT_TILES: Record<AppRole, string[]> = {
-  admin: ['log_event', 'new_prestart', 'checkin', 'leadership', 'approvals', 'template'],
-  hset: ['log_event', 'new_prestart', 'checkin', 'leadership', 'audit', 'approvals'],
-  project_manager: ['log_event', 'new_prestart', 'checkin', 'leadership', 'new_dfr', 'approvals'],
-  supervisor: ['log_event', 'new_prestart', 'checkin', 'leadership', 'new_dfr', 'approvals'],
-  worker: ['log_event', 'new_prestart', 'raise_action', 'checkin', 'take5', 'training'],
+  admin: ['new_prestart', 'log_event', 'raise_action', 'leadership', 'checkin', 'template'],
+  hset: ['new_prestart', 'log_event', 'raise_action', 'leadership', 'audit', 'checkin'],
+  project_manager: ['new_prestart', 'log_event', 'raise_action', 'leadership', 'new_dfr', 'checkin'],
+  supervisor: ['new_prestart', 'log_event', 'raise_action', 'leadership', 'new_dfr', 'checkin'],
+  worker: ['new_prestart', 'log_event', 'take5', 'raise_action', 'checkin', 'training'],
 };
-
-/** The three launch buttons at the top of Home (BCS brief). */
-export const LAUNCH_KEYS = ['new_prestart', 'log_event', 'raise_action'];
 
 export interface TileAccess {
   modules: AppModule[];

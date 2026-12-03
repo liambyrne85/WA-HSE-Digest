@@ -559,6 +559,7 @@ export function buildDemoSeed(): DemoDb {
     notifications: [
       { id: 'n-1', user_id: 'u-admin', title: 'Licence expired', body: 'Mia Thompson – HRW Scaffolding (Intermediate) expired 3 days ago.', link: '/people/u-sup', read_at: null, created_at: now },
       { id: 'n-2', user_id: 'u-emp', title: 'Ticket expiring soon', body: 'Your First Aid (HLTAID011) expires in 18 days.', link: '/profile', read_at: null, created_at: now },
+      { id: 'n-4', user_id: 'u-sup', title: 'Not fit for work', body: 'Noah Singh said they are not fit for work today. Contact them before they start work.', link: '/people/u-emp4', read_at: null, created_at: now },
       { id: 'n-3', user_id: 'u-acme1', title: 'Crew licence expiring', body: 'Ravi Patel – HRW Scaffolding (Basic) expires in 20 days.', link: '/people/u-acme2', read_at: null, created_at: now },
     ],
     members: [

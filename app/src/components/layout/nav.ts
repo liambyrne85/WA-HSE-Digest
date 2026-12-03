@@ -23,6 +23,10 @@ export interface NavItem {
   labelFor?: Partial<Record<AppRole, string>>;
   /** keeps the built-in label even when the module is renamed (sub-views of one module) */
   fixedLabel?: boolean;
+  /** short name for the phone's bottom bar */
+  short?: string;
+  /** other pages that count as "here" for this item (highlighted in the menu) */
+  also?: string[];
 }
 
 export const GROUPS: Record<NavGroup, { label: string; icon: LucideIcon }> = {
@@ -44,7 +48,7 @@ export const NAV: NavItem[] = [
   { to: '/actions', label: 'Actions', icon: ListChecks, module: 'action', group: 'main' },
   { to: '/approvals', label: 'Approvals', icon: CheckSquare, module: 'approvals', group: 'main' },
 
-  { to: '/safety', label: 'Safety Hub', icon: LayoutGrid, module: 'safety_event', group: 'safety', fixedLabel: true },
+  { to: '/safety', label: 'Overview', icon: LayoutGrid, module: 'safety_event', group: 'safety', fixedLabel: true, short: 'Safety' },
   { to: '/incidents', label: 'Incidents', icon: ShieldAlert, module: 'safety_event', group: 'safety' },
   { to: '/hazards', label: 'Hazards', icon: AlertTriangle, module: 'safety_event', group: 'safety', fixedLabel: true },
   { to: '/investigations', label: 'Investigations', icon: Search, module: 'investigation', group: 'safety' },
@@ -52,7 +56,7 @@ export const NAV: NavItem[] = [
   { to: '/audits', label: 'Inspections', icon: ClipboardCheck, module: 'audit', group: 'safety' },
   { to: '/risk', label: 'Risk Assessments', icon: ShieldCheck, module: 'risk_assessment', group: 'safety' },
 
-  { to: '/plant', label: 'Plant & Equipment', icon: Truck, module: 'vehicle', group: 'plant', fixedLabel: true },
+  { to: '/plant', label: 'Register', icon: Truck, module: 'vehicle', group: 'plant', fixedLabel: true, short: 'Plant' },
   { to: '/prestart', label: 'Pre-Starts', icon: Wrench, module: 'plant_prestart', group: 'plant' },
   { to: '/scaffolds', label: 'Scaffolding', icon: Construction, module: 'scaffold', group: 'plant' },
 
@@ -86,8 +90,46 @@ export interface NavAccess {
 
 export type NavEntry = NavItem & { label: string };
 
-/** The menu for one person: modules they can see (switched on, in the menu), in the Admin's order, with the Admin's names. */
-export function navFor(role: AppRole, access: NavAccess): NavEntry[] {
+/**
+ * Users (the base User role) get a short, flat menu: the things they do every day.
+ * Everything else they can open stays reachable from links on Home and inside each page,
+ * and an Admin can add items back (Customise App › Modules & menus). Access never changes here.
+ */
+export const SIMPLE_MENU: { to: string; label: string; short?: string; also?: string[] }[] = [
+  { to: '/', label: 'Home' },
+  { to: '/actions', label: 'My Actions', short: 'Actions' },
+  { to: '/safety', label: 'Report & Safety', short: 'Report', also: ['/incidents', '/hazards', '/leadership', '/audits', '/risk', '/records'] },
+  { to: '/prestart', label: 'Pre-Starts', also: ['/plant'] },
+  { to: '/training', label: 'My Training', short: 'Training', also: ['/development'] },
+  { to: '/wellbeing', label: 'Wellbeing' },
+  { to: '/profile', label: 'My Profile' },
+];
+export const usesSimpleMenu = (role: AppRole) => role === 'worker';
+
+/** Items an Admin can add to the Users' menu (anything not already in it, apart from settings). */
+export const OPTIONAL_FOR_USERS = () => NAV.filter((n) => n.group !== 'settings' && !n.leader && !(n.roles && !n.roles.includes('worker'))
+  && !SIMPLE_MENU.some((s) => s.to === n.to));
+
+/** The menu for one person. Users get the short menu plus anything the Admin added (`extra`, menu paths). */
+export function navFor(role: AppRole, access: NavAccess, extra: string[] = []): NavEntry[] {
+  const all = fullNavFor(role, access);
+  if (!usesSimpleMenu(role)) return all;
+  const has = (to: string) => all.find((n) => n.to === to);
+  const out: NavEntry[] = [];
+  SIMPLE_MENU.forEach((s) => {
+    // No ticket register but Development is on: courses become "My Training".
+    const n = has(s.to) ?? (s.to === '/training' ? has('/development') : undefined);
+    if (n) out.push({ ...n, label: s.label, short: s.short, also: s.also?.filter((a) => a !== n.to), group: s.to === '/profile' ? 'account' : 'main' });
+  });
+  const added = all.filter((n) => extra.includes(n.to) && !out.some((o) => o.to === n.to))
+    .map((n) => ({ ...n, label: n.to === '/safety' ? 'Report & Safety' : n.to === '/plant' ? 'Plant Register' : n.label, group: 'main' as NavGroup }));
+  const profile = out.findIndex((o) => o.to === '/profile');
+  out.splice(profile < 0 ? out.length : profile, 0, ...added);
+  return out;
+}
+
+/** Everything the person can open, grouped (the full menu). */
+export function fullNavFor(role: AppRole, access: NavAccess): NavEntry[] {
   const mod = (k: ModuleKey) => access.modules.find((m) => m.key === k);
   const order = (n: NavItem) => (n.module ? mod(n.module)?.sort_order ?? 500 : 0);
   return NAV

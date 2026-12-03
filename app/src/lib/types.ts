@@ -539,6 +539,8 @@ export interface AppSettings {
   scaffold_min_licence?: LicenceClass;
   /** Home screen tiles per role (tile keys, in order); missing role = built-in default */
   home_tiles?: Partial<Record<AppRole, string[]>>;
+  /** menu items (paths) an Admin added to the Users' short menu */
+  worker_menu?: string[];
   action_due_days?: number;
   investigation_due_days?: number;
   defect_due_days?: number;

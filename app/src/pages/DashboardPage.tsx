@@ -1,20 +1,21 @@
 import { clsx } from 'clsx';
 import {
-  AlertTriangle, ArrowRight, CalendarClock, CheckCircle2, CheckSquare, ChevronDown, GraduationCap, HeartPulse, ListChecks, ListPlus, ShieldAlert, Truck, Users, Wrench,
+  ArrowRight, BarChart3, CheckCircle2, CheckSquare, ChevronDown, GraduationCap, HeartPulse, ListChecks, TrendingUp, Truck, UserPlus, Users, type LucideIcon,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ActionRow, PRIORITY, RaiseActionModal, isOverdue } from '../components/actions/ActionsPanel';
-import { SafetyDashboard } from '../components/dashboard/SafetyDashboard';
-import { quickActionsFor, tileClass } from '../components/layout/quickActions';
-import { Badge, Button, Card, Combobox, EmptyState, Select, StatCard } from '../components/ui';
+import { fullNavFor, navFor, usesSimpleMenu } from '../components/layout/nav';
+import { quickActionsFor } from '../components/layout/quickActions';
+import { Badge, Button, Card, Combobox, EmptyState, Select, Spinner } from '../components/ui';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { api } from '../lib/api';
-import { ASSET_CATEGORY, PROJECT_STATUS, addDays, dueLight, formatDate, perthToday } from '../lib/labels';
-import { personOptions, projectOptions } from '../lib/masterData';
+import { isOpen as courseOpen } from '../lib/development';
+import { addDays, daysUntil, dueLight, formatDate, perthToday } from '../lib/labels';
+import { personOptions, projectOptions, type MasterData } from '../lib/masterData';
 import { teamOf } from '../lib/org';
-import type { Action, ActionPriority } from '../lib/types';
+import type { Action, ActionPriority, BadgeColor } from '../lib/types';
 import { useAsync } from '../lib/useAsync';
 
 function greeting() {
@@ -22,55 +23,280 @@ function greeting() {
   return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
 }
 
-type HubTab = 'mine' | 'team';
-type MineFilter = 'open' | 'overdue' | 'completed';
 type DueFilter = '' | 'overdue' | 'week' | 'later';
 
-/** Home: the Action Hub. Launch buttons, KPIs, my actions and my team's actions. */
+/** One line in "To do today" or "Needs you". Lower rank = higher on the list. */
+interface Item {
+  key: string;
+  rank: number;
+  /** for ties: earliest first */
+  date?: string | null;
+  icon: LucideIcon;
+  title: string;
+  sub?: string;
+  badge?: { label: string; color: BadgeColor };
+  to: string;
+  tone?: 'ocean' | 'red';
+  onOpen?: () => void;
+}
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** "Overdue 3 days", "Due today", "Due 12/12/2026". */
+function dueBadge(date: string): Item['badge'] {
+  const d = daysUntil(date) ?? 0;
+  if (d < 0) return { label: `Overdue ${plural(-d, 'day')}`, color: 'red' };
+  if (d === 0) return { label: 'Due today', color: 'amber' };
+  return { label: `Due ${formatDate(date)}`, color: d <= 7 ? 'amber' : 'slate' };
+}
+
+const byRank = (a: Item, b: Item) => a.rank - b.rank || (a.date ?? '').localeCompare(b.date ?? '');
+
+/** Home: three big buttons, then one list of what's on today. People who manage others get "Needs you" first. */
 export default function DashboardPage() {
   const auth = useAuth();
-  const { profile, role, isLeader, can, level } = auth;
+  const { profile, role, isLeader, isAdmin, can, level } = auth;
   const nav = useNavigate();
   const { settings } = useTheme();
   const isManager = level('action') >= 3 || level('people') >= 3;
-  const [tab, setTab] = useState<HubTab>('mine');
-  const [mineFilter, setMineFilter] = useState<MineFilter>('open');
-  const [person, setPerson] = useState<string | null>(null);
-  const [project, setProject] = useState<string | null>(null);
-  const [priority, setPriority] = useState<'' | ActionPriority>('');
-  const [due, setDue] = useState<DueFilter>('');
   const [raising, setRaising] = useState(false);
-  const [showSafety, setShowSafety] = useState(true);
 
   const { data, reload } = useAsync(async () => {
-    const [projects, tickets, orgs, jobRoles, approvals, actions, people, assets, checkins] = await Promise.all([
-      api.listProjects(),
+    const [projects, tickets, orgs, jobRoles, approvals, actions, people, assets, checkins, courses, dev, notes, profiles] = await Promise.all([
+      api.listProjects().catch(() => []),
       api.listTickets().catch(() => []),
-      api.listOrganizations(),
+      api.listOrganizations().catch(() => []),
       api.listJobRoles().catch(() => []),
       can('approvals') ? api.listMyPendingApprovals().catch(() => []) : Promise.resolve([]),
       api.listActions().catch(() => [] as Action[]),
       api.listDirectory().catch(() => []),
-      can('vehicle') ? api.listVehicles().catch(() => []) : Promise.resolve([]),
+      level('vehicle') >= 3 ? api.listVehicles().catch(() => []) : Promise.resolve([]),
       can('wellbeing', 2) ? api.listMyCheckins().catch(() => []) : Promise.resolve([]),
+      can('development') ? api.getDevCatalogue().then((c) => c.courses).catch(() => []) : Promise.resolve([]),
+      can('development') ? api.listDevEnrolments().catch(() => []) : Promise.resolve([]),
+      api.listNotifications().catch(() => []),
+      isAdmin ? api.listProfiles().catch(() => []) : Promise.resolve([]),
     ]);
-    return { projects, tickets, orgs, jobRoles, approvals, actions, people, assets, checkins };
+    return { projects, tickets, orgs, jobRoles, approvals, actions, people, assets, checkins, courses, dev, notes, profiles };
   }, []);
 
   const me = profile?.id;
   const team = useMemo(() => (data ? teamOf(data.people, me) : []), [data, me]);
   const today = perthToday();
-  const week = addDays(today, 7);
+  const name = (id: string | null | undefined) => data?.people.find((p) => p.id === id)?.full_name ?? 'Team member';
+  const courseTitle = (id: string) => data?.courses.find((c) => c.id === id)?.title ?? 'Course';
 
-  const mine = (data?.actions ?? []).filter((a) => a.assignee_id === me);
-  const myOpen = mine.filter((a) => a.status === 'open');
-  const myOverdue = myOpen.filter(isOverdue);
-  const teamActions = (data?.actions ?? []).filter((a) => a.assignee_id && team.includes(a.assignee_id));
-  const teamOpen = teamActions.filter((a) => a.status === 'open');
+  // ---- To do today: mine -------------------------------------------------
+  const myOpen = (data?.actions ?? []).filter((a) => a.assignee_id === me && a.status === 'open');
+  const todo: Item[] = [];
+  if (data && can('wellbeing', 2) && !data.checkins.some((c) => c.checkin_date === today)) {
+    todo.push({ key: 'checkin', rank: 0, icon: HeartPulse, tone: 'ocean', title: 'Fit-for-work check-in', sub: 'Takes 30 seconds. Only you see your answers.', to: '/wellbeing' });
+  }
+  const soonActions = myOpen.filter((a) => (daysUntil(a.due_date) ?? 0) <= 7);
+  soonActions.forEach((a) => todo.push({
+    key: `a-${a.id}`, rank: isOverdue(a) ? 1 : 3, date: a.due_date, icon: ListChecks, title: a.title,
+    sub: ['Action', a.reference, a.source_reference].filter(Boolean).join(' · '), badge: dueBadge(a.due_date), to: `/actions/${a.id}`,
+  }));
+  (data?.dev ?? []).filter((e) => e.profile_id === me && courseOpen(e) && e.due_date && (daysUntil(e.due_date) ?? 0) <= 14).forEach((e) => todo.push({
+    key: `c-${e.id}`, rank: (daysUntil(e.due_date) ?? 0) < 0 ? 2 : 4, date: e.due_date, icon: TrendingUp, title: courseTitle(e.course_id),
+    sub: e.status === 'in_progress' ? 'Course · in progress' : 'Course · not started', badge: dueBadge(e.due_date!), to: '/development',
+  }));
+  (data?.tickets ?? []).filter((t) => t.profile_id === me).forEach((t) => {
+    const l = dueLight(t.expires_on);
+    if (l.key !== 'expired' && l.key !== 'soon') return;
+    todo.push({ key: `t-${t.id}`, rank: l.key === 'expired' ? 2 : 5, date: t.expires_on, icon: GraduationCap, title: `Renew ${t.ticket_type}`,
+      sub: `${l.key === 'expired' ? 'Expired' : 'Expires'} ${formatDate(t.expires_on)}`, badge: { label: l.label, color: l.color }, to: '/training' });
+  });
+  todo.sort(byRank);
+  const laterActions = myOpen.length - soonActions.length;
 
-  const shownMine = (mineFilter === 'open' ? myOpen : mineFilter === 'overdue' ? myOverdue : mine.filter((a) => a.status !== 'open'))
-    .sort((a, b) => Number(isOverdue(b)) - Number(isOverdue(a)) || a.due_date.localeCompare(b.due_date));
-  const shownTeam = teamOpen.filter((a) => {
+  // ---- Needs you: people who manage others ------------------------------
+  const needs: Item[] = [];
+  (data?.notes ?? []).filter((n) => n.title === 'Not fit for work' && !n.read_at).forEach((n) => needs.push({
+    key: `n-${n.id}`, rank: 0, date: n.created_at, icon: HeartPulse, tone: 'red', title: 'Not fit for work', sub: n.body ?? undefined,
+    badge: { label: formatDate(n.created_at), color: 'red' }, to: n.link ?? '/people', onOpen: () => void api.markNotificationRead(n.id),
+  }));
+  const inactive = (data?.profiles ?? []).filter((p) => !p.is_active).length;
+  if (inactive) needs.push({ key: 'inactive', rank: 1, icon: UserPlus, title: `${plural(inactive, 'account')} waiting for activation`, sub: 'Check who they are and switch them on', to: '/people' });
+  (data?.approvals ?? []).forEach((a) => {
+    const late = !!a.due_at && a.due_at < new Date().toISOString();
+    needs.push({
+      key: `ap-${a.id}`, rank: late ? 1 : 3, date: a.due_at, icon: CheckSquare, title: `Approve: ${a.record.title}`,
+      sub: [a.record.reference, `from ${name(a.record.submitted_by)}`, formatDate(a.record.submitted_at ?? a.record.created_at)].filter(Boolean).join(' · '),
+      badge: a.due_at ? { label: late ? 'Overdue' : `Due ${formatDate(a.due_at)}`, color: late ? 'red' : 'slate' } : undefined, to: `/records/${a.record.id}`,
+    });
+  });
+  const teamOpen = (data?.actions ?? []).filter((a) => a.assignee_id && team.includes(a.assignee_id) && a.status === 'open');
+  teamOpen.filter(isOverdue).forEach((a) => needs.push({
+    key: `ta-${a.id}`, rank: 2, date: a.due_date, icon: ListChecks, title: a.title, sub: `${name(a.assignee_id)} · ${a.reference ?? 'Action'}`,
+    badge: dueBadge(a.due_date), to: `/actions/${a.id}`,
+  }));
+  (data?.assets ?? []).filter((v) => v.is_active && !v.archived_at).forEach((v) => (v.compliance ?? []).forEach((c) => {
+    if (dueLight(c.due_date).key !== 'expired') return;
+    needs.push({ key: `pl-${v.id}-${c.kind}`, rank: 2, date: c.due_date, icon: Truck, title: `${v.fleet_number} · ${c.label}`, sub: `Plant compliance was due ${formatDate(c.due_date)}`,
+      badge: { label: 'Overdue', color: 'red' }, to: `/plant/${v.id}` });
+  }));
+  const devAdmin = level('development') >= 4;
+  (data?.dev ?? []).filter((e) => e.status === 'submitted' && e.profile_id !== me && (team.includes(e.profile_id) || devAdmin)).forEach((e) => needs.push({
+    key: `dv-${e.id}`, rank: 4, date: e.submitted_at, icon: TrendingUp, title: `Check proof of completion: ${courseTitle(e.course_id)}`,
+    sub: `${name(e.profile_id)} · sent ${formatDate(e.submitted_at)}`, to: `/development/person/${e.profile_id}`,
+  }));
+  if (isManager) {
+    (data?.tickets ?? []).filter((t) => team.includes(t.profile_id) && dueLight(t.expires_on).key === 'expired').forEach((t) => needs.push({
+      key: `tt-${t.id}`, rank: 5, date: t.expires_on, icon: GraduationCap, title: `${name(t.profile_id)}: ${t.ticket_type}`, sub: `Expired ${formatDate(t.expires_on)}`,
+      badge: { label: 'Expired', color: 'red' }, to: '/training',
+    }));
+  }
+  needs.sort(byRank);
+  const showNeeds = isManager || isLeader || needs.length > 0;
+
+  // ---- Buttons and links ---------------------------------------------------
+  const launch = quickActionsFor(role!, settings, auth).slice(0, 3);
+  const simple = !!role && usesSimpleMenu(role);
+  const inMenu = role ? navFor(role, auth, settings.worker_menu ?? []) : [];
+  const elsewhere = simple && role ? fullNavFor(role, auth)
+    // not in the menu, and not inside a menu page (e.g. Hazards sit in Report & Safety)
+    .filter((n) => n.group !== 'settings' && !inMenu.some((m) => m.to === n.to || m.also?.includes(n.to))) : [];
+
+  const summary = !data ? ' ' : [
+    todo.length ? `${plural(todo.length, 'thing')} to do today` : 'Nothing to do today. Good work.',
+    showNeeds && needs.length ? `${needs.length} need${needs.length === 1 ? 's' : ''} you` : '',
+  ].filter(Boolean).join(' · ');
+
+  return (
+    <div className="mx-auto max-w-4xl">
+      {/* Greeting and the three big buttons */}
+      <div className="mb-6 bg-steel-900 px-5 py-6 text-white sm:px-7">
+        <p className="text-xs font-bold uppercase tracking-[0.12em] text-hivis-500">
+          {new Date().toLocaleDateString('en-AU', { timeZone: 'Australia/Perth', weekday: 'long', day: 'numeric', month: 'long' })}
+        </p>
+        <h1 className="mt-1 text-3xl text-white sm:text-4xl">{greeting()}, {profile?.full_name.split(' ')[0]}</h1>
+        <p className="mt-1 min-h-[1.25rem] text-sm text-steel-300">{summary}</p>
+        {launch.length > 0 && (
+          <div className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-3">
+            {launch.map((t) => (
+              <Button key={t.key} variant={t.accent ? 'accent' : 'onDark'} size="lg" icon={<t.icon className="h-5 w-5" />} className="w-full"
+                onClick={() => (t.key === 'raise_action' ? setRaising(true) : nav(t.to))}>{t.label}</Button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {showNeeds && (
+        <ItemList id="needs" title="Needs you" items={needs} loading={!data} limit={8}
+          empty="Nothing is waiting for you: no approvals, overdue team actions or courses to check." />
+      )}
+
+      <ItemList id="todo" title="To do today" items={todo} loading={!data} limit={10}
+        empty="You're all clear. New actions, courses and expiring tickets show up here."
+        footer={data && (
+          <div className="flex flex-wrap gap-x-5 border-t border-steel-100 px-4 py-2">
+            {can('action') && (
+              <Link to="/actions" className="flex min-h-[44px] items-center gap-1 text-sm font-semibold text-steel-900 hover:underline">
+                {laterActions > 0 ? `${plural(laterActions, 'more action')} due later` : 'All my actions'} <ArrowRight className="h-4 w-4" />
+              </Link>
+            )}
+            {(can('training') || can('development')) && (
+              <Link to={can('training') ? '/training' : '/development'} className="flex min-h-[44px] items-center gap-1 text-sm font-semibold text-steel-900 hover:underline">
+                My Training <ArrowRight className="h-4 w-4" />
+              </Link>
+            )}
+          </div>
+        )} />
+
+      {isManager && data && <TeamActions data={data} team={team} open={teamOpen} />}
+
+      {(isLeader || isManager) && can('safety_event') && (
+        <Link to="/safety#performance" className="mb-6 flex min-h-[64px] items-center gap-3 border-2 border-steel-200 bg-white px-4 py-3 hover:border-steel-900">
+          <BarChart3 className="h-6 w-6 shrink-0 text-steel-700" />
+          <span className="flex-1">
+            <span className="block font-bold text-steel-900">See safety performance</span>
+            <span className="block text-sm text-steel-600">Charts and figures are now on Safety › Overview.</span>
+          </span>
+          <ArrowRight className="h-5 w-5 text-steel-700" />
+        </Link>
+      )}
+
+      {elsewhere.length > 0 && (
+        <section aria-labelledby="more" className="mb-6">
+          <h2 id="more" className="mb-2 text-lg uppercase text-steel-800">Also in the app</h2>
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {elsewhere.map((n) => (
+              <li key={n.to}>
+                <Link to={n.to} className="flex min-h-[48px] items-center gap-3 border-2 border-steel-200 bg-white px-3 font-semibold text-steel-900 hover:border-steel-900">
+                  <n.icon className="h-5 w-5 shrink-0 text-steel-600" />
+                  <span className="flex-1">{n.to === '/safety' ? 'Safety' : n.to === '/plant' ? 'Plant register' : n.label}</span>
+                  <ArrowRight className="h-4 w-4 text-steel-500" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {raising && <RaiseActionModal projectId={null} onClose={() => setRaising(false)} onSaved={() => { setRaising(false); void reload(); }} />}
+    </div>
+  );
+}
+
+/** A ranked list of things to open. Shows the first few, with "Show all" for the rest. */
+function ItemList({ id, title, items, loading, empty, limit, footer }: {
+  id: string; title: string; items: Item[]; loading: boolean; empty: string; limit: number; footer?: ReactNode;
+}) {
+  const [all, setAll] = useState(false);
+  const shown = all ? items : items.slice(0, limit);
+  return (
+    <section aria-labelledby={id} className="card mb-6 overflow-hidden">
+      <h2 id={id} className="flex min-h-[56px] items-center gap-2 border-b border-steel-100 px-4 text-xl uppercase text-steel-900">
+        {title}
+        {!loading && <span className="bg-steel-100 px-1.5 font-sans text-xs font-bold text-steel-700">{items.length}</span>}
+      </h2>
+      {loading ? <div className="py-6"><Spinner /></div> : !items.length ? (
+        <p className="flex items-center gap-3 px-4 py-6 text-sm text-steel-600"><CheckCircle2 className="h-6 w-6 shrink-0 text-emerald-700" />{empty}</p>
+      ) : (
+        <ul className="divide-y divide-steel-100">
+          {shown.map((i) => (
+            <li key={i.key}>
+              <Link to={i.to} onClick={i.onOpen}
+                className={clsx('flex min-h-[64px] items-center gap-3 px-4 py-3',
+                  i.tone === 'ocean' ? 'border-l-[6px] border-ocean bg-ocean-tint hover:bg-white'
+                    : i.tone === 'red' ? 'border-l-[6px] border-red-600 bg-red-50 hover:bg-red-100' : 'hover:bg-steel-50')}>
+                <i.icon className={clsx('h-6 w-6 shrink-0', i.tone === 'ocean' ? 'text-ocean' : i.tone === 'red' ? 'text-red-700' : 'text-steel-600')} />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-bold text-steel-900 [overflow-wrap:anywhere]">{i.title}</span>
+                  {i.sub && <span className="block truncate text-sm text-steel-600">{i.sub}</span>}
+                  {/* on phones the badge sits under the title so the title keeps its width */}
+                  {i.badge && <Badge color={i.badge.color} className="mt-1 sm:hidden">{i.badge.label}</Badge>}
+                </span>
+                {i.badge && <Badge color={i.badge.color} className="hidden shrink-0 sm:inline-flex">{i.badge.label}</Badge>}
+                <ArrowRight className="hidden h-5 w-5 shrink-0 text-steel-500 sm:block" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      {items.length > limit && (
+        <button type="button" onClick={() => setAll((a) => !a)} aria-expanded={all}
+          className="flex min-h-[44px] w-full items-center justify-center gap-1 border-t border-steel-100 text-sm font-semibold text-steel-900 hover:bg-steel-50">
+          {all ? 'Show fewer' : `Show all ${items.length}`}<ChevronDown className={clsx('h-4 w-4 transition-transform', all && 'rotate-180')} />
+        </button>
+      )}
+      {footer}
+    </section>
+  );
+}
+
+type HomeData = Pick<MasterData, 'people' | 'orgs' | 'jobRoles' | 'projects'>;
+
+/** Open actions for everyone who reports to me, with filters. */
+function TeamActions({ data, team, open }: { data: HomeData; team: string[]; open: Action[] }) {
+  const [person, setPerson] = useState<string | null>(null);
+  const [project, setProject] = useState<string | null>(null);
+  const [priority, setPriority] = useState<'' | ActionPriority>('');
+  const [due, setDue] = useState<DueFilter>('');
+  const week = addDays(perthToday(), 7);
+  const people = personOptions({ people: data.people.filter((p) => team.includes(p.id)), orgs: data.orgs, jobRoles: data.jobRoles });
+  const shown = open.filter((a) => {
     if (person && a.assignee_id !== person) return false;
     if (project && a.project_id !== project) return false;
     if (priority && a.priority !== priority) return false;
@@ -79,274 +305,29 @@ export default function DashboardPage() {
     if (due === 'later' && a.due_date <= week) return false;
     return true;
   }).sort((a, b) => Number(isOverdue(b)) - Number(isOverdue(a)) || a.due_date.localeCompare(b.due_date));
-
-  // Training: my tickets, or my team's when I manage people.
-  const ticketPeople = isManager ? new Set([me, ...team]) : new Set([me]);
-  const tickets = (data?.tickets ?? []).filter((t) => isLeader || ticketPeople.has(t.profile_id));
-  const ticketsDue = tickets.filter((t) => ['soon', 'expired'].includes(dueLight(t.expires_on).key));
-  // Plant compliance due in 30 days (registration, service, test and tag …)
-  const complianceDue = (data?.assets ?? []).filter((v) => v.is_active && !v.archived_at)
-    .flatMap((v) => (v.compliance ?? []).map((c) => ({ v, c, light: dueLight(c.due_date) })))
-    .filter((x) => x.light.key === 'soon' || x.light.key === 'expired')
-    .sort((a, b) => (a.c.due_date ?? '').localeCompare(b.c.due_date ?? ''));
-  const checkedInToday = (data?.checkins ?? []).some((c) => c.checkin_date === today);
-  const launch = quickActionsFor(role!, settings, auth);
-  const activeProjects = data?.projects.filter((p) => p.is_active && p.status === 'active') ?? [];
-  const people = data ? personOptions({ people: data.people.filter((p) => team.includes(p.id)), orgs: data.orgs, jobRoles: data.jobRoles }) : [];
-
   return (
-    <div>
-      {/* Hero with the three launch buttons */}
-      <div className="mb-6 bg-steel-900 text-white">
-        <div className="flex flex-col gap-5 px-5 py-6 sm:px-7 lg:flex-row lg:items-end lg:justify-between">
-          <div className="min-w-0">
-            <p className="text-xs font-bold uppercase tracking-[0.12em] text-hivis-500">
-              {new Date().toLocaleDateString('en-AU', { timeZone: 'Australia/Perth', weekday: 'long', day: 'numeric', month: 'long' })}
-            </p>
-            <h1 className="mt-1 text-3xl text-white sm:text-4xl">{greeting()}, {profile?.full_name.split(' ')[0]}</h1>
-            <p className="mt-1 text-sm text-steel-300">
-              {myOpen.length ? `${myOpen.length} action${myOpen.length === 1 ? '' : 's'} on your list${myOverdue.length ? `, ${myOverdue.length} overdue` : ''}.` : 'Nothing on your list. Good work.'}
-              {isManager && teamOpen.length > 0 && ` Your team has ${teamOpen.length} open.`}
-            </p>
-          </div>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:w-auto">
-            {can('plant_prestart', 2) && (
-              <Button variant="onDark" size="lg" icon={<Wrench className="h-5 w-5" />}
-                onClick={() => nav('/prestart?new=1')}>New Pre-Start</Button>
-            )}
-            {can('safety_event', 2) && (
-              <Button variant="accent" size="lg" icon={<ShieldAlert className="h-5 w-5" />} onClick={() => nav('/safety?new=1')}>Log Safety Form</Button>
-            )}
-            {can('action', 2) && (
-              <Button variant="onDark" size="lg" icon={<ListPlus className="h-5 w-5" />}
-                onClick={() => setRaising(true)}>Raise Action</Button>
-            )}
-          </div>
-        </div>
+    <Card padded={false} className="mb-6"
+      title={<span className="flex items-center gap-2">Team actions <span className="bg-steel-100 px-1.5 font-sans text-xs font-bold text-steel-700">{open.length}</span></span>}
+      actions={<Link to="/actions" className="flex min-h-[44px] items-center gap-1 text-sm font-semibold text-steel-900 hover:underline">All actions <ArrowRight className="h-4 w-4" /></Link>}>
+      <div className="grid gap-2 border-b border-steel-100 px-4 py-3 sm:grid-cols-2">
+        <Combobox aria-label="Person" clearable placeholder="Everyone in my team" value={person} onChange={setPerson} options={people} />
+        <Combobox aria-label="Project" clearable placeholder="All projects" value={project} onChange={setProject} options={projectOptions(data, { openOnly: false })} />
+        <Select aria-label="Priority" value={priority} onChange={(e) => setPriority(e.target.value as ActionPriority | '')}>
+          <option value="">Any priority</option>
+          {(['high', 'medium', 'low'] as ActionPriority[]).map((k) => <option key={k} value={k}>{PRIORITY[k].label}</option>)}
+        </Select>
+        <Select aria-label="Due" value={due} onChange={(e) => setDue(e.target.value as DueFilter)}>
+          <option value="">Any due date</option>
+          <option value="overdue">Overdue</option>
+          <option value="week">Due in the next 7 days</option>
+          <option value="later">Due later</option>
+        </Select>
       </div>
-
-      {/* Wellbeing prompt: once a day, private to the person */}
-      {can('wellbeing', 2) && data && !checkedInToday && (
-        <Link to="/wellbeing" className="mb-6 flex min-h-[56px] items-center gap-3 border-2 border-l-[6px] border-ocean bg-ocean-tint px-4 py-3 hover:bg-white">
-          <HeartPulse className="h-6 w-6 shrink-0 text-ocean" />
-          <span className="flex-1">
-            <span className="block font-bold text-steel-900">Fit for work today?</span>
-            <span className="block text-sm text-steel-600">A 30-second check-in. Only you see your answers.</span>
-          </span>
-          <ArrowRight className="h-5 w-5 text-ocean" />
-        </Link>
+      {shown.length ? (
+        <ul className="divide-y divide-steel-100">{shown.slice(0, 25).map((a) => <ActionRow key={a.id} a={a} people={data.people} showSource />)}</ul>
+      ) : (
+        <EmptyState icon={<Users className="h-10 w-10" />} title="No open team actions" body="Open actions for people who report to you, directly or further down the line." />
       )}
-
-      {/* KPI cards */}
-      <section aria-label="Key figures" className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="My open actions" value={data ? myOpen.length : '–'} tone={myOverdue.length ? 'red' : 'blue'} icon={<ListChecks className="h-5 w-5" />}
-          hint={myOverdue.length ? `${myOverdue.length} overdue` : 'None overdue'} />
-        {isManager ? (
-          <StatCard label="Team open actions" value={data ? teamOpen.length : '–'} tone={teamOpen.some(isOverdue) ? 'red' : 'slate'} icon={<Users className="h-5 w-5" />}
-            hint={`${teamOpen.filter(isOverdue).length} overdue · ${team.length} people`} />
-        ) : (
-          <StatCard label="Closed by me" value={data ? mine.filter((a) => a.status === 'closed').length : '–'} tone="green" icon={<CheckCircle2 className="h-5 w-5" />} hint="All time" />
-        )}
-        {can('approvals') ? (
-          <StatCard label="Waiting for me" value={data ? data.approvals.length : '–'} tone={data?.approvals.length ? 'amber' : 'slate'} icon={<CheckSquare className="h-5 w-5" />} hint="Approvals" />
-        ) : (
-          <StatCard label="Active projects" value={activeProjects.length} tone="slate" icon={<CalendarClock className="h-5 w-5" />} />
-        )}
-        {can('vehicle') && level('vehicle') >= 3 ? (
-          <StatCard label="Plant compliance due" value={data ? complianceDue.length : '–'} tone={complianceDue.some((x) => x.light.key === 'expired') ? 'red' : complianceDue.length ? 'amber' : 'green'}
-            icon={<Truck className="h-5 w-5" />} hint="Next 30 days and overdue" />
-        ) : (
-          <StatCard label={isManager ? 'Team training due' : 'My training due'} value={data ? ticketsDue.length : '–'}
-            tone={ticketsDue.some((t) => dueLight(t.expires_on).key === 'expired') ? 'red' : ticketsDue.length ? 'amber' : 'green'} icon={<GraduationCap className="h-5 w-5" />} hint="Next 30 days and expired" />
-        )}
-      </section>
-
-      {/* Actions hub */}
-      <Card padded={false} className="mb-6"
-        title={
-          <div className="flex flex-wrap gap-1" role="tablist">
-            {([['mine', 'My Actions', myOpen.length], ...(isManager ? [['team', 'Team Actions', teamOpen.length]] : [])] as [HubTab, string, number][]).map(([k, l, n]) => (
-              <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-                className={clsx('min-h-[44px] px-3 font-display text-lg uppercase', tab === k ? 'text-steel-900 shadow-[inset_0_-3px_0_rgb(var(--hivis-500))]' : 'text-steel-500 hover:text-steel-900')}>
-                {l} <span className="ml-1 bg-steel-100 px-1.5 font-sans text-xs font-bold text-steel-700">{n}</span>
-              </button>
-            ))}
-          </div>
-        }
-        actions={<Link to="/actions" className="flex min-h-[44px] items-center gap-1 text-sm font-semibold text-steel-900 underline-offset-2 hover:underline">All actions <ArrowRight className="h-4 w-4" /></Link>}>
-        {tab === 'mine' ? (
-          <>
-            <div className="flex gap-2 overflow-x-auto border-b border-steel-100 px-4 py-3">
-              {([['open', 'Open', myOpen.length], ['overdue', 'Overdue', myOverdue.length], ['completed', 'Completed', mine.length - myOpen.length]] as [MineFilter, string, number][]).map(([k, l, n]) => (
-                <button key={k} onClick={() => setMineFilter(k)} aria-pressed={mineFilter === k}
-                  className={clsx('flex min-h-[40px] shrink-0 items-center gap-1.5 border-2 px-3 text-sm font-semibold',
-                    mineFilter === k ? 'border-steel-900 bg-steel-900 text-white' : 'border-steel-200 bg-white text-steel-700 hover:border-steel-300')}>
-                  {l}<span className={clsx('px-1.5 text-xs', mineFilter === k ? 'bg-white/20' : 'bg-steel-100')}>{n}</span>
-                </button>
-              ))}
-            </div>
-            {shownMine.length ? (
-              <ul className="divide-y divide-steel-100">{shownMine.slice(0, 12).map((a) => <ActionRow key={a.id} a={a} people={data!.people} showSource />)}</ul>
-            ) : (
-              <EmptyState icon={<CheckCircle2 className="h-10 w-10" />} title={mineFilter === 'completed' ? 'Nothing closed yet' : 'Nothing here'}
-                body={mineFilter === 'open' ? 'Actions assigned to you from any module show here.' : undefined} />
-            )}
-          </>
-        ) : (
-          <>
-            <div className="grid gap-2 border-b border-steel-100 px-4 py-3 sm:grid-cols-2 xl:grid-cols-4">
-              <Combobox aria-label="Person" clearable placeholder="Everyone in my team" value={person} onChange={setPerson} options={people} />
-              <Combobox aria-label="Project" clearable placeholder="All projects" value={project} onChange={setProject} options={data ? projectOptions(data, { openOnly: false }) : []} />
-              <Select aria-label="Priority" value={priority} onChange={(e) => setPriority(e.target.value as ActionPriority | '')}>
-                <option value="">Any priority</option>
-                {(['high', 'medium', 'low'] as ActionPriority[]).map((k) => <option key={k} value={k}>{PRIORITY[k].label}</option>)}
-              </Select>
-              <Select aria-label="Due" value={due} onChange={(e) => setDue(e.target.value as DueFilter)}>
-                <option value="">Any due date</option>
-                <option value="overdue">Overdue</option>
-                <option value="week">Due in the next 7 days</option>
-                <option value="later">Due later</option>
-              </Select>
-            </div>
-            {shownTeam.length ? (
-              <ul className="divide-y divide-steel-100">{shownTeam.slice(0, 25).map((a) => <ActionRow key={a.id} a={a} people={data!.people} showSource />)}</ul>
-            ) : (
-              <EmptyState icon={<Users className="h-10 w-10" />} title="No open team actions" body="Open actions assigned to people who report to you, directly or further down the line." />
-            )}
-          </>
-        )}
-      </Card>
-
-      {/* Launch tiles the Administrator chose for this role */}
-      {launch.length > 0 && (
-        <section aria-labelledby="qa" className="mb-6">
-          <h2 id="qa" className="mb-3 text-xl uppercase text-steel-800">Shortcuts</h2>
-          <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-            {launch.map((a) => (
-              <Link key={a.key} to={a.to} onClick={(e) => { if (a.key === 'raise_action') { e.preventDefault(); setRaising(true); } }}
-                className={clsx('group flex min-h-[104px] flex-col justify-between p-4 transition-transform active:scale-[0.98]', a.accent ? 'bg-steel-900 text-white hover:bg-steel-700' : tileClass(a))}>
-                <a.icon className="h-7 w-7" />
-                <span>
-                  <span className="block text-base font-bold leading-tight">{a.label}</span>
-                  <span className="mt-0.5 hidden text-xs opacity-80 sm:block">{a.description}</span>
-                </span>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-
-      <div className="mb-6 grid gap-5 lg:grid-cols-2">
-        {can('approvals') && (
-          <Card title="Waiting for your approval" padded={false}
-            actions={<Link to="/approvals" className="flex min-h-[44px] items-center gap-1 text-sm font-semibold hover:underline">All <ArrowRight className="h-4 w-4" /></Link>}>
-            <ul className="divide-y divide-steel-100">
-              {(data?.approvals ?? []).slice(0, 5).map((a) => (
-                <li key={a.id}>
-                  <Link to={`/records/${a.record.id}`} className="flex min-h-[56px] items-center justify-between gap-3 px-4 py-3 hover:bg-steel-50">
-                    <span className="min-w-0">
-                      <span className="block truncate font-bold"><span className="mr-2 font-mono text-xs text-steel-600">{a.record.reference}</span>{a.record.title}</span>
-                      <span className="block truncate text-xs text-steel-500">{data?.people.find((p) => p.id === a.record.submitted_by)?.full_name ?? 'Team member'} · {formatDate(a.record.submitted_at ?? a.record.created_at)}</span>
-                    </span>
-                    {a.due_at && <Badge color={a.due_at < new Date().toISOString() ? 'red' : 'slate'}>Due {formatDate(a.due_at)}</Badge>}
-                  </Link>
-                </li>
-              ))}
-              {data && !data.approvals.length && <li className="px-4 py-8 text-center text-sm text-steel-500">Nothing is waiting for you.</li>}
-            </ul>
-          </Card>
-        )}
-
-        {level('vehicle') >= 3 ? (
-          <Card title="Plant compliance" padded={false}
-            actions={<Link to="/plant" className="flex min-h-[44px] items-center gap-1 text-sm font-semibold hover:underline">Register <ArrowRight className="h-4 w-4" /></Link>}>
-            <ul className="divide-y divide-steel-100">
-              {complianceDue.slice(0, 6).map(({ v, c, light }) => (
-                <li key={`${v.id}-${c.kind}`}>
-                  <Link to={`/plant/${v.id}`} className="flex min-h-[56px] items-center justify-between gap-3 px-4 py-3 hover:bg-steel-50">
-                    <span className="min-w-0">
-                      <span className="block truncate font-bold">{v.fleet_number} · {c.label}</span>
-                      <span className="block truncate text-xs text-steel-500">{ASSET_CATEGORY[v.category]?.short} · due {formatDate(c.due_date)}</span>
-                    </span>
-                    <Badge color={light.color}>{light.label}</Badge>
-                  </Link>
-                </li>
-              ))}
-              {data && !complianceDue.length && <li className="px-4 py-8 text-center text-sm text-steel-500">Nothing due in the next 30 days.</li>}
-            </ul>
-          </Card>
-        ) : (
-          <Card title={isManager ? 'Team training due' : 'My training'} padded={false}
-            actions={<Link to="/training" className="flex min-h-[44px] items-center gap-1 text-sm font-semibold hover:underline">Open <ArrowRight className="h-4 w-4" /></Link>}>
-            <ul className="divide-y divide-steel-100">
-              {(isManager ? ticketsDue : tickets).slice(0, 6).map((t) => {
-                const st = dueLight(t.expires_on);
-                return (
-                  <li key={t.id} className="flex min-h-[56px] items-center justify-between gap-3 px-4 py-3">
-                    <span className="min-w-0">
-                      <span className="block truncate font-bold">{t.ticket_type}</span>
-                      <span className="block truncate text-xs text-steel-500">
-                        {isManager && <>{data?.people.find((p) => p.id === t.profile_id)?.full_name ?? 'Team member'} · </>}{t.expires_on ? `Expires ${formatDate(t.expires_on)}` : 'Does not expire'}
-                      </span>
-                    </span>
-                    <Badge color={st.key === 'none' ? 'green' : st.color}>{st.key === 'none' ? 'Valid' : st.label}</Badge>
-                  </li>
-                );
-              })}
-              {data && !(isManager ? ticketsDue : tickets).length && (
-                <li className="px-4 py-8 text-center text-sm text-steel-500">{isManager ? 'Nothing expiring in the next 30 days.' : 'No tickets recorded yet.'}</li>
-              )}
-            </ul>
-          </Card>
-        )}
-      </div>
-
-      {(isLeader || isManager) && (
-        <section className="mb-6">
-          <button type="button" onClick={() => setShowSafety((s) => !s)} aria-expanded={showSafety}
-            className="mb-3 flex min-h-[44px] items-center gap-2 text-xl uppercase text-steel-800">
-            <ShieldAlert className="h-5 w-5" /> Safety performance
-            <ChevronDown className={clsx('h-5 w-5 transition-transform', !showSafety && '-rotate-90')} />
-          </button>
-          {showSafety && <SafetyDashboard />}
-        </section>
-      )}
-
-      <Card title={isLeader ? 'Active projects' : 'Your projects'} padded={false}
-        actions={<Link to="/projects" className="flex min-h-[44px] items-center gap-1 text-sm font-semibold hover:underline">All <ArrowRight className="h-4 w-4" /></Link>}>
-        <ul className="divide-y divide-steel-100">
-          {activeProjects.slice(0, 5).map((p) => (
-            <li key={p.id} className="flex min-h-[56px] items-center justify-between gap-3 px-4 py-3">
-              <span className="min-w-0">
-                <span className="block truncate font-bold">{p.name}</span>
-                <span className="block truncate text-xs text-steel-500">{[p.code, p.client_name, p.site_location].filter(Boolean).join(' · ')}</span>
-              </span>
-              <Badge color={PROJECT_STATUS[p.status].color}>{PROJECT_STATUS[p.status].label}</Badge>
-            </li>
-          ))}
-          {data && !activeProjects.length && <li className="px-4 py-8 text-center text-sm text-steel-500">No active projects{isLeader ? '' : ' assigned to you yet'}.</li>}
-        </ul>
-      </Card>
-
-      {isLeader && data && (
-        <InactiveBanner />
-      )}
-
-      {raising && <RaiseActionModal projectId={null} onClose={() => setRaising(false)} onSaved={() => { setRaising(false); void reload(); }} />}
-    </div>
-  );
-}
-
-function InactiveBanner() {
-  const { isAdmin } = useAuth();
-  const { data } = useAsync(() => (isAdmin ? api.listProfiles() : Promise.resolve([])), [isAdmin]);
-  const n = (data ?? []).filter((p) => !p.is_active).length;
-  if (!n) return null;
-  return (
-    <Link to="/people" className="mt-5 flex min-h-[56px] items-center gap-3 border-2 border-amber-400 bg-amber-50 px-4 py-3 text-steel-900">
-      <AlertTriangle className="h-5 w-5 shrink-0" />
-      <span className="flex-1 text-sm font-semibold">{n} account{n === 1 ? '' : 's'} waiting for activation. Review them in People.</span>
-      <ArrowRight className="h-5 w-5" />
-    </Link>
+    </Card>
   );
 }

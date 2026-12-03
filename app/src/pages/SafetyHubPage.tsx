@@ -1,7 +1,9 @@
 import { clsx } from 'clsx';
-import { AlertTriangle, ArrowRight, ClipboardCheck, ClipboardList, Search, ShieldAlert, ShieldCheck, Target } from 'lucide-react';
+import { AlertTriangle, ArrowRight, ChevronDown, ClipboardCheck, ClipboardList, Search, ShieldAlert, ShieldCheck, Target } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { SafetyDashboard } from '../components/dashboard/SafetyDashboard';
+import { usesSimpleMenu } from '../components/layout/nav';
 import { Combobox, EmptyState, ErrorBanner, Input, Modal, PageHeader, Select, Spinner } from '../components/ui';
 import { useAuth } from '../contexts/AuthContext';
 import { api } from '../lib/api';
@@ -29,7 +31,10 @@ interface Launch { key: string; title: string; body: string; icon: typeof Shield
 
 /** Safety: start any safety form from one place, and see every safety record in one register. */
 export default function SafetyHubPage() {
-  const { can, profile } = useAuth();
+  const { can, profile, role, isLeader, level } = useAuth();
+  // Safety performance (moved here from Home) is for leaders and people who manage others.
+  const showPerformance = isLeader || level('action') >= 3 || level('people') >= 3;
+  const [perfOpen, setPerfOpen] = useState(true);
   const nav = useNavigate();
   const [params, setParams] = useSearchParams();
   const [picking, setPicking] = useState<Launch | null>(null);
@@ -75,6 +80,12 @@ export default function SafetyHubPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
 
+  // Home links to #performance: scroll there once the page has loaded.
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (data && hash === '#performance') document.getElementById('performance')?.scrollIntoView({ block: 'start' });
+  }, [data, hash]);
+
   const terminal = (m: string, st: string) => !!data?.pipelines.find((p) => p.module === m)?.statuses.find((s) => s.key === st)?.is_terminal;
   const from = period ? addDays(perthToday(), -Number(period)) : '';
   const rows = useMemo(() => (data?.records ?? []).filter((r) => {
@@ -113,12 +124,24 @@ export default function SafetyHubPage() {
 
   return (
     <div>
-      <PageHeader eyebrow="Safety" title="Safety Hub" subtitle="Start any safety form, then follow it through in one register. Forms can raise follow-up actions that land on Home." />
+      <PageHeader eyebrow="Safety" title={role && usesSimpleMenu(role) ? 'Report & Safety' : 'Safety overview'}
+        subtitle="Report something or record a check, then follow it through in one register. Follow-up actions land on Home." />
 
       {launches.length > 0 && (
         <section aria-labelledby="launch" className="mb-7">
-          <h2 id="launch" className="mb-3 text-xl uppercase text-steel-800">Log a safety form</h2>
+          <h2 id="launch" className="mb-3 text-xl uppercase text-steel-800">Report or record something</h2>
           <LaunchGrid onPick={go} />
+        </section>
+      )}
+
+      {showPerformance && (
+        <section id="performance" aria-labelledby="perf" className="mb-7 scroll-mt-20">
+          <button type="button" onClick={() => setPerfOpen((o) => !o)} aria-expanded={perfOpen}
+            className="mb-3 flex min-h-[44px] items-center gap-2 text-xl uppercase text-steel-800">
+            <span id="perf">Safety performance</span>
+            <ChevronDown className={clsx('h-5 w-5 transition-transform', !perfOpen && '-rotate-90')} />
+          </button>
+          {perfOpen && <SafetyDashboard />}
         </section>
       )}
 
@@ -195,10 +218,10 @@ export default function SafetyHubPage() {
             </ul>
           </div>
         )}
-        <p className="mt-2 text-xs text-steel-500">{rows.length} record{rows.length === 1 ? '' : 's'}{rows.length > 200 ? ' (showing the newest 200)' : ''}. Investigations are under Safety, Investigations.</p>
+        <p className="mt-2 text-xs text-steel-500">{rows.length} record{rows.length === 1 ? '' : 's'}{rows.length > 200 ? ' (showing the newest 200)' : ''}. Investigations are under Safety › Investigations.</p>
       </section>
 
-      <Modal open={launcher} onClose={() => setLauncher(false)} title="Log a safety form" wide>
+      <Modal open={launcher} onClose={() => setLauncher(false)} title="Report or record something" wide>
         {launches.length ? <LaunchGrid onPick={(l) => { setLauncher(false); go(l); }} /> : <p className="text-sm text-steel-600">No safety forms are published for you yet.</p>}
       </Modal>
 

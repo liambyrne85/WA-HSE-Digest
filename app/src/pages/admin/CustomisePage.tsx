@@ -5,6 +5,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import {
   Badge, Button, Card, Checkbox, EmptyState, ErrorBanner, Field, Input, Modal, PageHeader, Select, Spinner, Tabs, Textarea, Toggle,
 } from '../../components/ui';
+import { OPTIONAL_FOR_USERS, SIMPLE_MENU, type NavItem } from '../../components/layout/nav';
 import { DEFAULT_TILES, TILES } from '../../components/layout/quickActions';
 import { useAuth } from '../../contexts/AuthContext';
 import { useConfirm } from '../../contexts/ConfirmContext';
@@ -83,7 +84,7 @@ function ModulesTab() {
       <Card title="Modules" padded={false} className="mb-6">
         <p className="border-b border-steel-100 px-4 py-3 text-sm text-steel-600">
           Switched-off modules disappear for everyone except Admin, and their records can’t be opened. Nothing is deleted — switch it back on to carry on.
-          Hidden from the menu means it’s still reachable from Home tiles and links.
+          Hidden from the menu means it’s still reachable from the + menu and links.
         </p>
         <ul className="divide-y divide-steel-100">
           {rows.map((m, i) => (
@@ -111,8 +112,40 @@ function ModulesTab() {
           ))}
         </ul>
       </Card>
+      <UserMenuCard />
       <HomeTilesCard />
     </>
+  );
+}
+
+/** Users get a short, flat menu. The Admin can add items to it; access doesn't change. */
+function UserMenuCard() {
+  const toast = useToast();
+  const theme = useTheme();
+  const { moduleLabel } = useAuth();
+  const saved = theme.settings.worker_menu ?? [];
+  const [busy, setBusy] = useState(false);
+  const store = async (next: string[]) => {
+    setBusy(true);
+    try { await api.saveSettings({ worker_menu: next }); await theme.reload(); toast('Menu saved'); } catch (e) { toast(errMsg(e), 'error'); } finally { setBusy(false); }
+  };
+  const label = (n: NavItem) =>
+    n.to === '/safety' ? 'Safety overview' : n.to === '/plant' ? 'Plant register' : n.module && !n.fixedLabel ? moduleLabel(n.module) : n.label;
+  return (
+    <Card title="Menu for Users" className="mb-6">
+      <p className="mb-3 text-sm text-steel-600">
+        Users see a short menu: {SIMPLE_MENU.map((s) => s.label).join(', ')}. Everything else they can open is linked from Home.
+        Tick an item to add it to their menu as well. This doesn’t change what anyone can open.
+      </p>
+      <ul className="grid gap-1 sm:grid-cols-2">
+        {OPTIONAL_FOR_USERS().map((n) => (
+          <li key={n.to}>
+            <Checkbox label={label(n)} checked={saved.includes(n.to)}
+              onChange={(v) => { if (!busy) void store(v ? [...saved, n.to] : saved.filter((x) => x !== n.to)); }} />
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
 
@@ -143,7 +176,8 @@ function HomeTilesCard() {
         {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
       </Select>}>
       <p className="mb-3 text-sm text-steel-600">
-        The big buttons on Home and in the + menu for {ROLE_LABEL[role]}s. A tile only shows if the person can use that module.
+        For {ROLE_LABEL[role]}s, the first three are the big buttons at the top of Home, and all of them are in the + menu on phones.
+        A tile only shows if the person can use that module.
         {custom ? '' : ' Using the built-in set.'}
       </p>
       <ol className="mb-3 space-y-2">

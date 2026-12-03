@@ -3,6 +3,7 @@ import { BookOpenCheck, Check, GraduationCap, Plus, Search } from 'lucide-react'
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { CourseMeta, EnrolmentCard, OpenCourse, ProgressBar, RequirementTag, Stat } from '../components/development/DevParts';
+import { TrainingSwitch } from '../components/layout/TrainingSwitch';
 import { Badge, Button, EmptyState, ErrorBanner, Input, PageHeader, Select, Spinner, Tabs } from '../components/ui';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
@@ -56,6 +57,7 @@ export default function DevelopmentPage() {
 
   return (
     <div>
+      <TrainingSwitch />
       <PageHeader eyebrow="People" title="Development"
         subtitle="Leadership pathways from Leading Hand to Superintendent. Courses are free to study online; the app links you to each one and keeps your record." />
       <Tabs tabs={tabs} value={current} onChange={(k) => nav(k === 'my' ? '/development' : `/development/${k}`)} />
