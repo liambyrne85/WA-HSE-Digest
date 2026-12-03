@@ -6,6 +6,7 @@ import type {
   Scaffold, ScaffoldChecklist, ChecklistSection, ScaffoldDefect, ScaffoldInspection, ScaffoldInspectionInput, LicenceClass,
   WorkflowModule, WorkflowPipeline, WorkflowRule, WorkflowTrigger, RecordApproval, RecordEvent, RecordRow,
   AppModule, AccessProfile, CustomField, CustomEntity, ModuleLevels,
+  AssetService, WellbeingCheckin, WellbeingCheckinInput, WellbeingResource, TeamWellbeingSummary,
 } from '../types';
 
 export interface RecordInput {
@@ -50,6 +51,8 @@ export interface PersonInput {
   start_date?: string | null;
   primary_project_id?: string | null;
   is_scaffold_inspector?: boolean;
+  /** direct manager (Managers adding people: themselves or someone in their team) */
+  manager_id?: string | null;
   /** create the login now with this password instead of emailing a set-password link */
   temp_password?: string | null;
 }
@@ -195,6 +198,23 @@ export interface Api {
   updateAction(id: string, patch: Partial<ActionInput> & { status?: ActionStatus; status_note?: string }): Promise<Action>;
   /** the person assigned closes out with a comment and evidence (data: URLs uploaded); idempotent */
   closeAction(input: ActionCloseInput): Promise<Action>;
+
+  // plant & equipment
+  listAssetServices(vehicleId?: string): Promise<AssetService[]>;
+  /** Manager+: log a service, repair, inspection or test and tag (files may be data: URLs) */
+  saveAssetService(s: Partial<AssetService> & { vehicle_id: string }): Promise<AssetService>;
+
+  // wellbeing
+  /** the signed-in person's own check-ins (nobody else can read them) */
+  listMyCheckins(): Promise<WellbeingCheckin[]>;
+  submitCheckin(input: WellbeingCheckinInput): Promise<WellbeingCheckin>;
+  /** Manager+: counts only, and only for teams of 5 or more */
+  teamWellbeingSummary(): Promise<TeamWellbeingSummary>;
+  listWellbeingResources(): Promise<WellbeingResource[]>;
+  /** Admin: add or edit a support line, monthly pack or session (archive with archived_at) */
+  saveWellbeingResource(r: Partial<WellbeingResource>): Promise<WellbeingResource>;
+  /** Admin: upload a monthly pack (PDF); returns a storage reference */
+  uploadWellbeingFile(resourceId: string, file: File): Promise<string>;
 
   // QR page and tags
   /** what a scaff tag's QR code shows (no sign-in needed unless an Admin requires it) */

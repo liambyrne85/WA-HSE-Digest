@@ -1,6 +1,6 @@
 import {
   ArrowDown, ArrowLeft, ArrowUp, CalendarDays, CheckSquare, Clock, ChevronDown, ChevronRight, Copy, Eye, Hash, History, Image, List,
-  PenLine, Plus, Rocket, Save, Table2, ToggleLeft, Trash2, Type,
+  PenLine, Plus, Rocket, Save, Table2, ToggleLeft, Trash2, Truck, Type, UserRound,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useBlocker, useParams } from 'react-router-dom';
@@ -19,7 +19,7 @@ import { useIsDesktop } from '../../lib/useMediaQuery';
 const rid = (p: string) => `${p}-${Math.random().toString(36).slice(2, 8)}`;
 
 const TYPE_ICON: Record<QuestionType, typeof Type> = {
-  pass_fail_na: CheckSquare, yes_no: ToggleLeft, text: Type, number: Hash, dropdown: List, photo: Image, signature: PenLine, table: Table2, date: CalendarDays, datetime: Clock,
+  pass_fail_na: CheckSquare, yes_no: ToggleLeft, text: Type, number: Hash, dropdown: List, photo: Image, signature: PenLine, table: Table2, date: CalendarDays, datetime: Clock, person: UserRound, asset: Truck,
 };
 
 const DEFAULT_COLUMNS: TableColumn[] = [

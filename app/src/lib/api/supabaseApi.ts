@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Api, ImportResult, Session } from './types';
-import type { RecordEvent } from '../types';
+import type { RecordEvent, AssetService, WellbeingCheckin, WellbeingResource, TeamWellbeingSummary } from '../types';
 type RecordDetailEvents = RecordEvent[];
 import type {
   AppSettings, AuditEntry, DirectoryEntry, Investigation, LeadershipTarget, Vehicle, ProjectMember, RecordApproval, RecordRow, FormTemplate, FormTemplateVersion, Invitation, JobRole, JobRoleRate, LookupList, LookupValue,
@@ -399,10 +399,12 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
       unwrap(await sb.from('record_events').insert({ submission_id: recordId, kind: 'comment', body, actor: await uid() }));
     },
     async listMyPendingApprovals() {
-      const me = unwrap(await sb.from('profiles').select('role').eq('id', await uid()).single()) as { role: string };
+      const myId = await uid();
+      const me = unwrap(await sb.from('profiles').select('role').eq('id', myId).single()) as { role: string };
       const rows = unwrap(await sb.from('record_approvals').select('*, record:form_submissions(*)').eq('status', 'pending')
         .order('due_at', { ascending: true, nullsFirst: false })) as (RecordApproval & { record: RecordRow })[];
-      return rows.filter((r) => r.record && (me.role === 'leader' || r.approver_role === me.role));
+      // RLS already limits rows to ones this person may see; keep the ones waiting on them.
+      return rows.filter((r) => r.record && (me.role === 'admin' || r.approver_id === myId || (!r.approver_id && r.approver_role === me.role)));
     },
     async fileUrl(ref) {
       if (!ref.startsWith('storage:')) return ref;
@@ -412,10 +414,54 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
       return data.signedUrl;
     },
     async listDirectory() {
-      return unwrap(await sb.from('profile_directory').select('id, full_name, role, organization_id')) as DirectoryEntry[];
+      return unwrap(await sb.from('profile_directory').select('id, full_name, role, organization_id, job_role_id, is_active, manager_id').order('full_name')) as DirectoryEntry[];
     },
 
     // ---- branding -----------------------------------------------------------
+    // ---- plant & equipment ----------------------------------------------------
+    async listAssetServices(vehicleId) {
+      let q = sb.from('asset_services').select('*').is('archived_at', null).order('service_date', { ascending: false });
+      if (vehicleId) q = q.eq('vehicle_id', vehicleId);
+      return unwrap(await q) as AssetService[];
+    },
+    async saveAssetService(input) {
+      const { id, created_at: _c, created_by: _b, ...row } = input as AssetService;
+      const me = unwrap(await sb.from('profiles').select('organization_id').eq('id', await uid()).single()) as { organization_id: string };
+      const sid = id ?? newId();
+      const files = row.files?.length ? await uploadList(row.files, `${me.organization_id}/${sid}`, 'service') : row.files;
+      const q = id ? sb.from('asset_services').update({ ...row, files }).eq('id', id) : sb.from('asset_services').insert({ ...row, files: files ?? [], id: sid });
+      return unwrap(await q.select().single()) as AssetService;
+    },
+
+    // ---- wellbeing ------------------------------------------------------------
+    async listMyCheckins() {
+      return unwrap(await sb.from('wellbeing_checkins').select('*').eq('profile_id', await uid())
+        .order('created_at', { ascending: false }).limit(60)) as WellbeingCheckin[];
+    },
+    async submitCheckin(input) {
+      return unwrap(await sb.from('wellbeing_checkins').insert({ ...input, profile_id: await uid() }).select().single()) as WellbeingCheckin;
+    },
+    async teamWellbeingSummary() {
+      const rows = unwrap(await sb.rpc('team_wellbeing_summary')) as TeamWellbeingSummary[] | TeamWellbeingSummary;
+      return (Array.isArray(rows) ? rows[0] : rows) ?? { team_size: 0, checked_in_today: null, checked_in_7_days: null, not_fit_7_days: null };
+    },
+    async listWellbeingResources() {
+      return unwrap(await sb.from('wellbeing_resources').select('*').order('sort_order').order('starts_at', { nullsFirst: true })) as WellbeingResource[];
+    },
+    async saveWellbeingResource(r) {
+      const { id, created_at: _c, ...row } = r;
+      const q = id ? sb.from('wellbeing_resources').update(row).eq('id', id) : sb.from('wellbeing_resources').insert(row);
+      return unwrap(await q.select().single()) as WellbeingResource;
+    },
+    async uploadWellbeingFile(resourceId, file) {
+      const me = unwrap(await sb.from('profiles').select('organization_id').eq('id', await uid()).single()) as { organization_id: string };
+      const ext = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'pdf';
+      const path = `${me.organization_id}/${resourceId}/pack-${Date.now()}.${ext}`;
+      const { error } = await sb.storage.from('form-uploads').upload(path, file, { contentType: file.type });
+      if (error) throw new Error(`Upload failed: ${error.message}`);
+      return `storage:form-uploads/${path}`;
+    },
+
     // ---- QR page and tags --------------------------------------------------
     async getPublicScaffold(token) {
       const { data } = await sb.auth.getSession();
@@ -452,8 +498,10 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
         const existing = unwrap(await sb.from('actions').select('*').eq('id', input.id).maybeSingle()) as Action | null;
         if (existing) return existing; // an earlier (offline) attempt already got through
       }
-      const { id, submission_id, investigation_id, title, description, priority, assignee_id, due_date, custom } = input;
+      const { id, submission_id, investigation_id, project_id, vehicle_id, scaffold_id, title, description, priority, assignee_id, due_date, custom } = input;
       return unwrap(await sb.from('actions').insert({ id: id ?? newId(), submission_id: submission_id ?? null, investigation_id: investigation_id ?? null,
+        project_id: submission_id || investigation_id ? undefined : project_id ?? null,
+        vehicle_id: submission_id || investigation_id ? null : vehicle_id ?? null, scaffold_id: submission_id || investigation_id ? null : scaffold_id ?? null,
         title, description, priority, assignee_id, due_date, custom: custom ?? {} }).select().single()) as Action;
     },
     async updateAction(id, patch) {

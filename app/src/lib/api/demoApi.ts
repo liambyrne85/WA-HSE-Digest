@@ -1,11 +1,12 @@
 import type { Api, DemoAccount, Session } from './types';
-import { buildDemoSeed, type DemoDb } from './demoSeed';
+import { buildDemoSeed, seedLevel, type DemoDb } from './demoSeed';
 import { computeSummary, MODULE_PREFIX, nextStatus, recordDateFor, resolveSubmitStatus, ruleRecord } from '../recordsLogic';
 import { addDays, perthToday } from '../labels';
 import { bestScaffoldLicence, checklistItems, failedCount, inspectionProblem, licenceRank, liveStatus, nextDueFor } from '../scaffoldLogic';
 import type {
   Action, ActionInput, PublicScaffoldView, TagPrint, FormTemplate, FormTemplateVersion, Investigation, Scaffold, ScaffoldDefect, ScaffoldInspection, ScaffoldInspectionInput, LicenceClass, Profile, ProjectMember, RecordApproval, RecordRow, Vehicle, WorkflowModule, WorkflowRule, WorkflowTrigger,
   AccessLevel, AppRole, ModuleKey, ModuleLevels, WorkerTicket, AppModule, AccessProfile, CustomEntity, CustomField,
+  AssetService, WellbeingCheckin, WellbeingResource, DirectoryEntry,
 } from '../types';
 
 /**
@@ -13,7 +14,7 @@ import type {
  * policies so each role sees what it would see in production. It is NOT a
  * security boundary — production access control lives in Postgres RLS.
  */
-const DB_KEY = 'fieldops-demo-db-v12';
+const DB_KEY = 'fieldops-demo-db-v13';
 const SESSION_KEY = 'fieldops-demo-session';
 
 // A tiny signature image for the seeded inspections.
@@ -79,9 +80,7 @@ export function ruleMatches(r: WorkflowRule, event: WorkflowTrigger, record: Rec
 
 /** Built-in levels per role (mirrors role_default_level()). */
 export function roleDefaultLevel(role: AppRole, module: ModuleKey): AccessLevel {
-  if (role === 'admin' || role === 'hset') return 4;
-  if (role === 'project_manager' || role === 'supervisor') return 3;
-  return ['investigation', 'field_leadership', 'audit', 'people', 'approvals'].includes(module) ? 0 : 2;
+  return seedLevel(role, module);
 }
 
 export function createDemoApi(): Api {
@@ -150,10 +149,27 @@ export function createDemoApi(): Api {
   };
   const myProjectIds = () => projectIdsFor(me());
   const canAccessProject = (pid: string) => isLeader() || myProjectIds().includes(pid);
+  // ---- org chart (mirror team_ids() in *_ops_platform.sql) -----------------
+  const teamOf = (uid: string | null | undefined): string[] => {
+    if (!uid) return [];
+    const out: string[] = [];
+    let frontier = [uid];
+    for (let depth = 0; depth < 25 && frontier.length; depth += 1) {
+      frontier = db.profiles.filter((p) => p.manager_id && frontier.includes(p.manager_id) && !out.includes(p.id) && p.id !== uid).map((p) => p.id);
+      out.push(...frontier);
+    }
+    return out;
+  };
+  const myTeam = () => teamOf(session?.userId);
+  const inMyTeam = (pid: string | null | undefined) => !!pid && myTeam().includes(pid);
+  const lineManagerOf = (pid: string | null | undefined) => {
+    const p = db.profiles.find((x) => x.id === pid);
+    return db.profiles.find((x) => x.id === p?.manager_id && x.is_active)?.id ?? null;
+  };
   const canSeePerson = (pid: string) => {
     const m = me();
     if (!m) return pid === session?.userId;
-    if (pid === m.id || isLeader()) return true;
+    if (pid === m.id || isLeader() || inMyTeam(pid)) return true;
     if (!isProjectLead()) return false;
     const mine = myProjectIds();
     const them = db.profiles.find((x) => x.id === pid);
@@ -191,6 +207,8 @@ export function createDemoApi(): Api {
     const m = me();
     if (!m) return false;
     return full(r.module) || (r.submitted_by === m.id && lv(r.module) >= 1)
+      || (manage(r.module) && inMyTeam(r.submitted_by))
+      || db.approvals.some((a) => a.submission_id === r.id && a.approver_id === m.id && a.status !== 'waiting' && a.status !== 'cancelled')
       || (manage(r.module) && !!r.project_id && myProjectIds().includes(r.project_id)
           && (isInternal() || r.organization_id === m.organization_id));
   };
@@ -212,6 +230,7 @@ export function createDemoApi(): Api {
       const first = Math.min(...r.approval_chain.map((st) => st.step));
       for (const st of r.approval_chain) {
         db.approvals.push({ id: uuid(), submission_id: recId, rule_id: r.id, step: st.step, approver_role: st.role, job_role_id: st.job_role_id ?? null,
+          approver_id: st.approver === 'line_manager' ? lineManagerOf(rec.submitted_by as string) : null,
           status: st.step === first ? 'pending' : 'waiting', due_at: st.step === first && st.sla_hours ? new Date(Date.now() + st.sla_hours * 36e5).toISOString() : null,
           decided_by: null, decided_at: null, comment: null, created_at: nowIso() });
       }
@@ -227,6 +246,8 @@ export function createDemoApi(): Api {
           && levelFor(p, r.module) >= 1)
         || ((rc === 'submitter' || rc === 'creator') && p.id === creator)
         || (rc === 'assignee' && p.id === rec._assignee)
+        || (rc === 'manager' && p.id === lineManagerOf((creator ?? rec._assignee) as string))
+        || (rc === 'module_full' && p.role !== 'admin' && levelFor(p, r.module) >= 4)
         || (rc.startsWith('user:') && p.id === rc.slice(5))));
       for (const p of targets) {
         db.notifications.push({ id: uuid(), user_id: p.id, title: r.name, body: msg, link: (rec.link as string) ?? null, read_at: null, created_at: nowIso() });
@@ -284,6 +305,10 @@ export function createDemoApi(): Api {
         const sc = db.scaffolds.find((x) => x.id === d.scaffold_id);
         return { rec: { ...workflowRecord('scaffold', sc ?? {}), id: d.id, reference: d.reference, title: `${d.item_label ?? 'Defect'} – ${sc?.scaffold_number ?? ''}`, due_date: d.due_date, _assignee: d.owner_id, status: d.status }, key: `${ev}:${d.due_date}` };
       });
+      else if (r.module === 'vehicle' && cfg.applies_to === 'compliance') items = db.vehicles.filter((v) => v.is_active && !v.archived_at)
+        .flatMap((v) => (v.compliance ?? []).filter((c) => inWindow(c.due_date)).map((c) => ({
+          rec: { ...workflowRecord('vehicle', v), title: `${c.label} – ${v.fleet_number}`, compliance: c.label, due_date: c.due_date, category: v.category },
+          key: `${ev}:${c.kind}:${c.due_date}` })));
       else if (r.module === 'scaffold') items = db.scaffolds.filter((x) => x.status !== 'dismantled' && !x.archived_at && inWindow(x.next_inspection_due)).map((x) => ({ rec: workflowRecord('scaffold', x), key: `${ev}:${x.next_inspection_due}` }));
       else if (r.module === 'training') items = db.tickets.filter((x) => !x.archived_at && inWindow(x.expires_on) && db.profiles.some((p) => p.id === x.profile_id && p.is_active))
         .map((x: WorkerTicket) => ({ rec: workflowRecord('training', x), key: `${ev === 'due_soon' ? 'ticket_expiring' : ev}:${x.expires_on}` }));
@@ -407,7 +432,8 @@ export function createDemoApi(): Api {
       if (!a || a.status !== 'pending') throw new Error('This approval step is no longer waiting for a decision');
       const rec = db.records.find((x) => x.id === a.submission_id);
       if (lv('approvals') < 2) throw new Error("You don't have access to approvals");
-      if (!((!!rec && full(rec.module)) || (m.role === a.approver_role && !!rec && canSee(rec) && (!a.job_role_id || m.job_role_id === a.job_role_id)))) {
+      if (!((!!rec && full(rec.module)) || (!!a.approver_id && a.approver_id === m.id)
+        || (!a.approver_id && m.role === a.approver_role && !!rec && canSee(rec) && (!a.job_role_id || m.job_role_id === a.job_role_id)))) {
         throw new Error('You are not an approver for this step');
       }
       if (decision === 'rejected' && !comment?.trim()) throw new Error('Add a comment explaining what needs to change');
@@ -445,19 +471,22 @@ export function createDemoApi(): Api {
       const m = me();
       if (!m) return delay([]);
       return delay(db.approvals
-        .filter((a) => a.status === 'pending' && (isLeader() || a.approver_role === m.role))
         .map((a) => ({ ...a, record: db.records.find((r) => r.id === a.submission_id)! }))
-        .filter((a) => a.record) as (RecordApproval & { record: RecordRow })[]);
+        .filter((a) => a.status === 'pending' && a.record && lv('approvals') >= 2
+          && (full(a.record.module) || a.approver_id === m.id || (!a.approver_id && a.approver_role === m.role && canSee(a.record))))
+        .sort((x, y) => (x.due_at ?? '9').localeCompare(y.due_at ?? '9')) as (RecordApproval & { record: RecordRow })[]);
     },
     async fileUrl(ref: string) { return ref; },
     async listDirectory() {
       const m = me();
       if (!m) return delay([]);
       const myOpen = db.members.filter((mb) => mb.profile_id === m.id && (!mb.end_date || mb.end_date >= today())).map((mb) => mb.project_id);
-      return delay(db.profiles.filter((p) => isLeader() || canSeePerson(p.id)
+      return delay(db.profiles.filter((p) => isLeader() || canSeePerson(p.id) || p.id === m.manager_id
+        || (p.is_active && isInternal() && orgOf(p)?.type === 'internal')
         || (p.is_active && db.members.some((mb) => mb.profile_id === p.id && myOpen.includes(mb.project_id) && (!mb.end_date || mb.end_date >= today()))
             && (isInternal() || p.organization_id === m.organization_id)))
-        .map(({ id, full_name, role, organization_id }) => ({ id, full_name, role, organization_id })));
+        .map(({ id, full_name, role, organization_id, job_role_id, is_active, manager_id }): DirectoryEntry => ({ id, full_name, role, organization_id, job_role_id, is_active, manager_id: manager_id ?? null }))
+        .sort((a, b) => a.full_name.localeCompare(b.full_name)));
     },
     async getSettings() { return delay(db.settings); },
     // ---- customisation -------------------------------------------------------
@@ -589,7 +618,7 @@ export function createDemoApi(): Api {
 
     // Incidents: this week (every category) and earlier.
     const se = (who: string, proj: string, n: number, type: string, sev: string, desc: string) =>
-      mk(who, 'Safety Event Report', proj, { 'q-when': at(n, '10:15'), 'q-type': type, 'q-sev': sev, 'q-desc': desc, 'q-made-safe': 'yes', 'q-actions': 'Area made safe and supervisor notified.' }, { daysAgo: n });
+      mk(who, 'Incident Report', proj, { 'q-when': at(n, '10:15'), 'q-type': type, 'q-sev': sev, 'q-desc': desc, 'q-made-safe': 'yes', 'q-actions': 'Area made safe and supervisor notified.' }, { daysAgo: n });
     const today = perthToday();
     const dow = new Date(`${today}T00:00:00Z`).getUTCDay();
     const intoWeek = dow === 0 ? 6 : dow - 1; // days since Monday
@@ -630,7 +659,7 @@ export function createDemoApi(): Api {
     fl('u-hset', 'p-2', w(1), 'Site safety walk', 'Karratha shutdown laydown walk.');
     fl('u-sup', 'p-1', 8, 'Pre-start meeting', 'Last week pre-start.');
 
-    mk('u-acme1', 'Daily Field Report', 'p-1', { 'q-shift': 'Day', 'q-weather': 'Hot (over 35°C)',
+    mk('u-acme1', 'Daily Work Log', 'p-1', { 'q-shift': 'Day', 'q-weather': 'Hot (over 35°C)',
       'q-crew': [{ name: 'Alice Nguyen', role: 'Supervisor', hours: '10' }, { name: 'Ravi Patel', role: 'Scaffolder', hours: '10' }],
       'q-plant': [{ plant: 'HIAB-03 truck', plant_hours: '3' }], 'q-work': 'Erected hung scaffold bays 12–16 under berth 3. Handover inspection booked.', 'q-incidents': 'no' });
     db.notifications = db.notifications.filter((n) => !n.body?.match(/^(SE|DFR|PS|FL)-/) || ['u-admin', 'u-hset'].includes(n.user_id));
@@ -743,6 +772,7 @@ export function createDemoApi(): Api {
     const m = me();
     if (!m) return false;
     if (full('action') || a.assignee_id === m.id || a.raised_by === m.id) return true;
+    if (manage('action') && (inMyTeam(a.assignee_id) || (!a.submission_id && !a.investigation_id && !!a.project_id && myProjectIds().includes(a.project_id)))) return true;
     if (lv('action') < 1) return false;
     const rec = a.submission_id ? db.records.find((x) => x.id === a.submission_id) : undefined;
     if (rec && canSee(rec)) return true;
@@ -751,6 +781,7 @@ export function createDemoApi(): Api {
     return !!inv && (inv.lead_id === m.id || (!!inc && canSee(inc)));
   };
   const managesAction = (a: Action) => full('action') || a.raised_by === session?.userId
+    || (manage('action') && inMyTeam(a.assignee_id))
     || (manage('action') && !!a.project_id && myProjectIds().includes(a.project_id));
   const notifyAction = (userId: string | null, title: string, body: string, link: string) => {
     if (!userId || userId === session?.userId) return;
@@ -761,22 +792,32 @@ export function createDemoApi(): Api {
   const canAssign = (pid: string, projectId: string | null) => {
     const p = db.profiles.find((x) => x.id === pid && x.is_active);
     if (!p) return false;
-    return full('action') || canSeePerson(pid) || ['admin', 'hset'].includes(p.role)
+    return full('action') || pid === session?.userId || inMyTeam(pid) || pid === lineManagerOf(session?.userId)
+      || canSeePerson(pid) || p.role === 'admin' || levelFor(p, 'action') >= 4
       || (!!projectId && db.members.some((mb) => mb.profile_id === pid && mb.project_id === projectId && openOn(mb)));
   };
   const createAction = (input: ActionInput, raisedBy: string): Action => {
     const rec = input.submission_id ? db.records.find((x) => x.id === input.submission_id) : undefined;
     const inv = !rec && input.investigation_id ? db.investigations.find((x) => x.id === input.investigation_id) : undefined;
-    if (!rec && !inv) throw new Error('Record not found');
+    if (input.submission_id && !rec) throw new Error('Record not found');
+    if (input.investigation_id && !rec && !inv) throw new Error('Investigation not found');
     if (inv?.status === 'closed') throw new Error('This investigation is closed');
+    const veh = !rec && !inv && input.vehicle_id ? db.vehicles.find((x) => x.id === input.vehicle_id) : undefined;
+    const sc = !rec && !inv && !veh && input.scaffold_id ? db.scaffolds.find((x) => x.id === input.scaffold_id) : undefined;
+    if (input.vehicle_id && !rec && !inv && !veh) throw new Error('Plant item not found');
+    if (input.scaffold_id && !rec && !inv && !veh && !sc) throw new Error('Scaffold not found');
+    const raiser = db.profiles.find((p) => p.id === raisedBy);
     if (!input.title?.trim()) throw new Error('Give the action a title');
     if (!input.due_date) throw new Error('Set a due date');
     if (!db.profiles.some((p) => p.id === input.assignee_id && p.is_active)) throw new Error('Assign the action to an active person');
     db.actCounter = (db.actCounter ?? 0) + 1;
     const a: Action = {
       id: input.id ?? uuid(), reference: `ACT-${String(db.actCounter).padStart(5, '0')}`, submission_id: rec?.id ?? null, investigation_id: inv?.id ?? null,
-      source_module: rec ? rec.module : 'investigation', source_reference: rec?.reference ?? inv?.reference ?? null,
-      project_id: rec?.project_id ?? inv?.project_id ?? null, organization_id: rec?.organization_id ?? inv?.organization_id ?? null,
+      vehicle_id: veh?.id ?? null, scaffold_id: sc?.id ?? null,
+      source_module: rec ? rec.module : inv ? 'investigation' : veh ? 'vehicle' : sc ? 'scaffold' : 'general',
+      source_reference: rec?.reference ?? inv?.reference ?? veh?.fleet_number ?? sc?.scaffold_number ?? null,
+      project_id: rec?.project_id ?? inv?.project_id ?? veh?.project_id ?? sc?.project_id ?? input.project_id ?? null,
+      organization_id: rec?.organization_id ?? inv?.organization_id ?? raiser?.organization_id ?? null,
       title: input.title.trim(), description: input.description ?? null, priority: input.priority ?? 'medium', assignee_id: input.assignee_id,
       due_date: input.due_date, status: 'open', close_comment: null, close_evidence: [], closed_by: null, closed_at: null, status_note: null,
       raised_by: raisedBy, created_at: nowIso(), updated_at: nowIso(), custom: input.custom ?? {},
@@ -784,7 +825,7 @@ export function createDemoApi(): Api {
     db.actions.push(a);
     emitRules('action', a, null);
     audit('actions', a.id, 'insert', null, a);
-    notifyAction(a.assignee_id, `Action assigned to you: ${a.title}`, `${a.reference} (from ${a.source_reference}) is due ${fmt(a.due_date)}.`, `/actions/${a.id}`);
+    notifyAction(a.assignee_id, `Action assigned to you: ${a.title}`, `${a.reference}${a.source_reference ? ` (from ${a.source_reference})` : ''} is due ${fmt(a.due_date)}.`, `/actions/${a.id}`);
     return a;
   };
 
@@ -812,12 +853,13 @@ export function createDemoApi(): Api {
   }
 
   const accounts: DemoAccount[] = [
-    { id: 'u-admin', label: 'Sam Carter', role: 'admin', description: 'Admin · sees everything, manages people' },
-    { id: 'u-hset', label: 'Priya Shah', role: 'hset', description: 'HSET Advisor · sees everything' },
-    { id: 'u-pm', label: 'Daniel Kerr', role: 'project_manager', description: 'Project Manager · Port Hedland & Karratha' },
-    { id: 'u-acme1', label: 'Alice Nguyen', role: 'supervisor', description: 'Supervisor · Acme Scaffolding (subcontractor)' },
-    { id: 'u-emp', label: 'Jordan Reid', role: 'worker', description: 'Scaffolder · Port Hedland' },
-    { id: 'u-pending', label: 'Casey Morgan', role: 'worker', description: 'Signed up, waiting for an Admin to activate' },
+    { id: 'u-admin', label: 'Sam Carter', role: 'admin', description: 'Administrator · Director, sees everything' },
+    { id: 'u-pm', label: 'Daniel Kerr', role: 'project_manager', description: 'Manager · Project Manager, Port Hedland and Karratha' },
+    { id: 'u-hset', label: 'Priya Shah', role: 'project_manager', description: 'Manager · HSE Manager, full Safety access' },
+    { id: 'u-sup', label: 'Mia Thompson', role: 'project_manager', description: 'Manager · Supervisor, Port Hedland crew' },
+    { id: 'u-emp', label: 'Jordan Reid', role: 'worker', description: 'User · Scaffolder, Port Hedland' },
+    { id: 'u-acme1', label: 'Alice Nguyen', role: 'project_manager', description: 'Manager · Acme Scaffolding (subcontractor)' },
+    { id: 'u-pending', label: 'Casey Morgan', role: 'worker', description: 'Signed up, waiting for an Administrator to activate' },
   ];
 
   const api: Api = {
@@ -874,11 +916,15 @@ export function createDemoApi(): Api {
       const p = db.profiles.find((x) => x.id === id);
       if (!p) throw new Error('Profile not found');
       if (!isAdmin()) {
-        if (id !== m.id) throw new Error('Permission denied');
-        const locked: (keyof Profile)[] = ['role', 'organization_id', 'job_role_id', 'employee_number', 'start_date', 'is_scaffold_inspector', 'is_active', 'email', 'access_profile_id'];
-        for (const k of locked) if (k in patch && patch[k] !== p[k]) throw new Error('Only admins can change role, company, position, employee ID, start date, inspector status, access or account status');
+        const mgr = id !== m.id && lv('people') >= 3 && inMyTeam(id);
+        if (id !== m.id && !mgr) throw new Error('Permission denied');
+        const locked: (keyof Profile)[] = ['role', 'organization_id', 'is_scaffold_inspector', 'is_active', 'email', 'access_profile_id'];
+        for (const k of locked) if (k in patch && patch[k] !== p[k]) throw new Error('Only admins can change role, company, inspector status, access or account status');
+        const mgrOnly: (keyof Profile)[] = ['job_role_id', 'employee_number', 'start_date', 'manager_id'];
+        if (!mgr) for (const k of mgrOnly) if (k in patch && (patch[k] ?? null) !== (p[k] ?? null)) throw new Error("Only admins or the person's manager can change position, employee ID, start date or reporting manager");
+        if (mgr && 'manager_id' in patch && patch.manager_id && patch.manager_id !== p.manager_id && patch.manager_id !== m.id && !inMyTeam(patch.manager_id)) throw new Error('Pick a manager from your own team');
         if ('access_overrides' in patch && JSON.stringify(patch.access_overrides ?? {}) !== JSON.stringify(p.access_overrides ?? {})) throw new Error('Only admins can change access');
-        if (patch.custom) {
+        if (patch.custom && !mgr) {
           const before = p.custom ?? {};
           const keys = new Set([...Object.keys(patch.custom), ...Object.keys(before)]);
           for (const k of keys) {
@@ -888,6 +934,10 @@ export function createDemoApi(): Api {
         }
       }
       if (patch.access_overrides && !validLevels(patch.access_overrides)) throw new Error('Access levels must be 0 to 4 for known modules');
+      if (patch.manager_id && patch.manager_id !== p.manager_id) {
+        if (patch.manager_id === p.id || teamOf(p.id).includes(patch.manager_id)) throw new Error('That manager reports to this person. Pick someone higher in the reporting line.');
+        if (!db.profiles.some((x) => x.id === patch.manager_id && x.is_active)) throw new Error('Pick an active person as the manager');
+      }
       const next = { ...p, ...patch };
       checkRoleOrg(next.role, next.organization_id);
       if (p.role === 'admin' && p.is_active && (next.role !== 'admin' || !next.is_active)
@@ -934,7 +984,14 @@ export function createDemoApi(): Api {
       return delay([...db.invitations].sort((a, b) => b.created_at.localeCompare(a.created_at)));
     },
     async createPerson(input, _sendInvite) {
-      requireAdmin();
+      const m = requireMe();
+      if (!isAdmin()) {
+        if (lv('people') < 3) throw new Error('Only Administrators and Managers can add people');
+        if (input.role !== 'worker') throw new Error('Managers can add Users only. Ask an Administrator to add a Manager or Administrator.');
+        if (input.is_scaffold_inspector) throw new Error('Ask an Administrator to mark someone as a scaffold inspector.');
+        input = { ...input, manager_id: input.manager_id || m.id };
+        if (input.manager_id !== m.id && !inMyTeam(input.manager_id)) throw new Error('Pick yourself or someone in your team as the manager.');
+      }
       const email = input.email.trim().toLowerCase();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error('Valid email required');
       if (!input.full_name?.trim()) throw new Error('Full name required');
@@ -944,7 +1001,7 @@ export function createDemoApi(): Api {
       const row: Profile = {
         id, email, full_name: input.full_name.trim(), role: input.role, organization_id: input.organization_id,
         job_role_id: input.job_role_id ?? null, phone: input.phone ?? null, employee_number: input.employee_number ?? null,
-        start_date: input.start_date ?? null, is_scaffold_inspector: !!input.is_scaffold_inspector,
+        start_date: input.start_date ?? null, is_scaffold_inspector: !!input.is_scaffold_inspector, manager_id: input.manager_id ?? null,
         emergency_contact_name: null, emergency_contact_phone: null, is_active: true, last_seen_at: null, created_at: nowIso(),
       };
       db.profiles.push(row);
@@ -959,7 +1016,7 @@ export function createDemoApi(): Api {
       return delay({ profile_id: id, invited: false });
     },
     async importPeople(rows, sendInvites) {
-      requireAdmin();
+      requireMe();
       const results = [];
       for (const [i, row] of rows.entries()) {
         try {
@@ -992,7 +1049,9 @@ export function createDemoApi(): Api {
         .sort((a, b) => b.start_date.localeCompare(a.start_date)));
     },
     async saveProjectMember(m) {
-      requireAdmin();
+      requireMe();
+      const pid = m.project_id ?? db.members.find((x) => x.id === m.id)?.project_id;
+      if (!(isAdmin() || full('projects') || (manage('projects') && !!pid && myProjectIds().includes(pid)))) throw new Error('Only Administrators and the project\'s Managers can change the team');
       if (m.id) {
         const ex = db.members.find((x) => x.id === m.id);
         if (!ex) throw new Error('Assignment not found');
@@ -1076,13 +1135,15 @@ export function createDemoApi(): Api {
       return delay(db.projects.filter((p) => canAccessProject(p.id)).sort((a, b) => a.name.localeCompare(b.name)));
     },
     async saveProject(p) {
-      requireLeader();
+      requireMe();
       if (p.id) {
         const ex = db.projects.find((x) => x.id === p.id)!;
+        if (!(full('projects') || (manage('projects') && myProjectIds().includes(ex.id)))) throw new Error('You can only change your own projects');
         Object.assign(ex, p);
         commit();
         return delay(ex);
       }
+      if (!full('projects')) throw new Error('Only Administrators and Managers can set up projects');
       if (p.code && db.projects.some((x) => x.code === p.code)) throw new Error('Project code already in use');
       const row = {
         id: uuid(), code: p.code ?? null, name: p.name ?? 'New project', client_name: p.client_name ?? null,
@@ -1091,6 +1152,9 @@ export function createDemoApi(): Api {
         created_at: nowIso(), organization_ids: p.organization_ids ?? [],
       };
       db.projects.push(row);
+      if (!isLeader() && !db.members.some((x) => x.project_id === row.id && x.profile_id === session?.userId)) {
+        db.members.push({ id: uuid(), project_id: row.id, profile_id: session!.userId, is_primary: false, start_date: today(), end_date: null, created_at: nowIso() });
+      }
       commit();
       return delay(row);
     },
@@ -1308,7 +1372,7 @@ export function createDemoApi(): Api {
       if (v.id) {
         const ex = db.vehicles.find((x) => x.id === v.id);
         if (!ex || !canEdit(ex)) throw new Error('You can only change vehicles on your projects');
-        if (v.project_id !== undefined && v.project_id !== ex.project_id && !full('vehicle')) throw new Error('Only Admin or HSET can move a vehicle to another project');
+        if (v.project_id !== undefined && v.project_id !== ex.project_id && !full('vehicle')) throw new Error('Only people with full plant access can move an item to another project');
         const next = { ...ex, ...v };
         audit('vehicles', ex.id, 'update', { ...ex }, next);
         const before = { ...ex };
@@ -1317,10 +1381,11 @@ export function createDemoApi(): Api {
         commit();
         return delay(ex);
       }
-      if (!full('vehicle')) throw new Error('Only Admin or HSET can add vehicles');
-      if (!v.fleet_number?.trim()) throw new Error('Fleet number is required');
+      if (!full('vehicle')) throw new Error('Only Administrators and Managers can add plant and equipment');
+      if (!v.fleet_number?.trim()) throw new Error('Asset number is required');
       if (db.vehicles.some((x) => !x.archived_at && x.fleet_number.toLowerCase() === v.fleet_number!.trim().toLowerCase())) throw new Error('That fleet number is already in the register');
-      const row: Vehicle = { id: uuid(), fleet_number: v.fleet_number.trim(), rego: v.rego ?? null, vehicle_type: v.vehicle_type ?? null,
+      const row: Vehicle = { id: uuid(), category: v.category ?? 'mobile_plant', make_model: v.make_model ?? null, serial_number: v.serial_number ?? null,
+        compliance: v.compliance ?? [], fleet_number: v.fleet_number.trim(), rego: v.rego ?? null, vehicle_type: v.vehicle_type ?? null,
         project_id: v.project_id ?? null, operator_id: v.operator_id ?? null, is_active: v.is_active ?? true,
         daily_prestart_required: v.daily_prestart_required ?? true, status: v.status ?? 'in_service', out_of_service_reason: v.out_of_service_reason ?? null,
         out_of_service_at: null, out_of_service_record_id: null, notes: v.notes ?? null, archived_at: null, created_at: nowIso(), custom: v.custom ?? {} };
@@ -1491,9 +1556,13 @@ export function createDemoApi(): Api {
       const rec = input.submission_id ? db.records.find((x) => x.id === input.submission_id) : undefined;
       const inv = input.investigation_id ? db.investigations.find((x) => x.id === input.investigation_id) : undefined;
       if (lv('action') < 2) throw new Error("You don't have access to raise actions");
-      const allowed = full('action') || (!!rec && canSee(rec)) || (!!inv && (inv.lead_id === m.id || (() => { const inc = db.records.find((x) => x.id === inv.incident_id); return !!inc && canSee(inc); })()));
+      const standalone = !input.submission_id && !input.investigation_id;
+      const veh = standalone && input.vehicle_id ? (await api.listVehicles()).find((v) => v.id === input.vehicle_id) : undefined;
+      const sc = standalone && input.scaffold_id ? db.scaffolds.find((x) => x.id === input.scaffold_id && canSeeScaffold(x)) : undefined;
+      const allowed = full('action') || (!!rec && canSee(rec)) || (!!inv && (inv.lead_id === m.id || (() => { const inc = db.records.find((x) => x.id === inv.incident_id); return !!inc && canSee(inc); })()))
+        || (standalone && (!!veh || !!sc || !input.project_id || canAccessProject(input.project_id)));
       if (!allowed) throw new Error('You can only raise actions on records you can see');
-      const proj = rec?.project_id ?? inv?.project_id ?? null;
+      const proj = rec?.project_id ?? inv?.project_id ?? veh?.project_id ?? sc?.project_id ?? input.project_id ?? null;
       if (!canAssign(input.assignee_id, proj)) throw new Error('You can only assign actions to people on this project, Admin or HSET');
       const a = createAction(input, m.id);
       commit();
@@ -1662,6 +1731,111 @@ export function createDemoApi(): Api {
     subscribeChanges(cb) {
       changeListeners.add(cb);
       return () => { changeListeners.delete(cb); };
+    },
+
+    // ---- plant & equipment ---------------------------------------------------
+    async listAssetServices(vehicleId) {
+      const visible = new Set((await api.listVehicles()).map((v) => v.id));
+      return delay((db.assetServices ?? []).filter((x) => visible.has(x.vehicle_id) && (!vehicleId || x.vehicle_id === vehicleId))
+        .sort((a, b) => b.service_date.localeCompare(a.service_date)));
+    },
+    async saveAssetService(input) {
+      const m = requireMe();
+      if (lv('vehicle') < 3) throw new Error('Only Managers and Administrators can log services');
+      const veh = (await api.listVehicles()).find((v) => v.id === input.vehicle_id);
+      if (!veh) throw new Error('Plant item not found');
+      db.assetServices = db.assetServices ?? [];
+      const ex = input.id ? db.assetServices.find((x) => x.id === input.id) : undefined;
+      if (ex) {
+        const next = { ...ex, ...input, vehicle_id: ex.vehicle_id };
+        audit('asset_services', ex.id, 'update', { ...ex }, next);
+        Object.assign(ex, next);
+        commit();
+        return delay(ex);
+      }
+      const row: AssetService = { id: input.id ?? uuid(), vehicle_id: veh.id, kind: input.kind ?? 'service', service_date: input.service_date ?? today(),
+        next_due: input.next_due ?? null, result: input.result ?? null, provider: input.provider ?? null, reference: input.reference ?? null,
+        notes: input.notes ?? null, files: input.files ?? [], created_by: m.id, created_at: nowIso() };
+      db.assetServices.push(row);
+      audit('asset_services', row.id, 'insert', null, row);
+      commit();
+      return delay(row);
+    },
+
+    // ---- wellbeing (check-ins are private: only the person sees their own) ----
+    async listMyCheckins() {
+      return delay((db.checkins ?? []).filter((c) => c.profile_id === session?.userId).sort((a, b) => b.created_at.localeCompare(a.created_at)));
+    },
+    async submitCheckin(input) {
+      const m = requireMe();
+      if (lv('wellbeing') < 2) throw new Error("You don't have access to wellbeing check-ins");
+      const row: WellbeingCheckin = { id: uuid(), profile_id: m.id, checkin_date: today(), fit_for_work: input.fit_for_work,
+        fatigue: input.fatigue ?? null, workload: input.workload ?? null, mood: input.mood ?? null, sleep_hours: input.sleep_hours ?? null,
+        note: input.note?.trim() || null, project_id: input.project_id ?? null, created_at: nowIso() };
+      db.checkins = db.checkins ?? [];
+      db.checkins.push(row);
+      if (!row.fit_for_work) {
+        const msg = `${m.full_name} said they are not fit for work today (${fmt(row.checkin_date)}). Contact them before they start work.`;
+        const who = new Set<string>();
+        const lm = lineManagerOf(m.id);
+        if (lm) who.add(lm);
+        db.profiles.filter((p) => p.is_active && levelFor(p, 'safety_event') >= 4).forEach((p) => who.add(p.id));
+        who.delete(m.id);
+        who.forEach((uid) => db.notifications.unshift({ id: uuid(), user_id: uid, title: 'Not fit for work', body: msg, link: `/people/${m.id}`, read_at: null, created_at: nowIso() }));
+      }
+      commit();
+      return delay(row);
+    },
+    async teamWellbeingSummary() {
+      if (lv('wellbeing') < 3) throw new Error("You don't have access to team wellbeing figures");
+      const team = myTeam().filter((id) => db.profiles.some((p) => p.id === id && p.is_active));
+      const n = team.length;
+      if (n < 5) return delay({ team_size: n, checked_in_today: null, checked_in_7_days: null, not_fit_7_days: null });
+      const rows = (db.checkins ?? []).filter((c) => team.includes(c.profile_id));
+      const since = addDays(today(), -6);
+      return delay({
+        team_size: n,
+        checked_in_today: new Set(rows.filter((c) => c.checkin_date === today()).map((c) => c.profile_id)).size,
+        checked_in_7_days: new Set(rows.filter((c) => c.checkin_date >= since).map((c) => c.profile_id)).size,
+        not_fit_7_days: rows.filter((c) => c.checkin_date >= since && !c.fit_for_work).length,
+      });
+    },
+    async listWellbeingResources() {
+      if (!me()) return delay([]);
+      return delay((db.wellbeingResources ?? []).filter((r) => !r.archived_at || full('wellbeing'))
+        .sort((a, b) => a.sort_order - b.sort_order || (a.starts_at ?? a.month ?? '').localeCompare(b.starts_at ?? b.month ?? '')));
+    },
+    async saveWellbeingResource(r) {
+      requireMe();
+      if (!full('wellbeing')) throw new Error('Only Administrators add wellbeing resources');
+      if (r.url && !/^https?:\/\//i.test(r.url)) throw new Error('Links must start with https://');
+      if (r.dial_in && !/^https?:\/\//i.test(r.dial_in)) throw new Error('Dial-in links must start with https://');
+      db.wellbeingResources = db.wellbeingResources ?? [];
+      const ex = r.id ? db.wellbeingResources.find((x) => x.id === r.id) : undefined;
+      if (ex) {
+        const next = { ...ex, ...r };
+        audit('wellbeing_resources', ex.id, 'update', { ...ex }, next);
+        Object.assign(ex, next);
+        commit();
+        return delay(ex);
+      }
+      if (!r.title?.trim()) throw new Error('Give it a title');
+      const row: WellbeingResource = { id: r.id ?? uuid(), kind: r.kind ?? 'pack', title: r.title.trim(), summary: r.summary ?? null, phone: r.phone ?? null,
+        url: r.url ?? null, file_path: r.file_path ?? null, month: r.month ?? null, starts_at: r.starts_at ?? null, location: r.location ?? null,
+        dial_in: r.dial_in ?? null, is_crisis: !!r.is_crisis, sort_order: r.sort_order ?? 100, archived_at: null, created_at: nowIso() };
+      db.wellbeingResources.push(row);
+      audit('wellbeing_resources', row.id, 'insert', null, row);
+      commit();
+      return delay(row);
+    },
+    async uploadWellbeingFile(_resourceId, file) {
+      if (!full('wellbeing')) throw new Error('Only Administrators add wellbeing resources');
+      return new Promise<string>((res, rej) => {
+        const r = new FileReader();
+        r.onload = () => res(r.result as string);
+        r.onerror = () => rej(new Error('Could not read the file'));
+        r.readAsDataURL(file);
+      });
     },
 
     // ---- notifications ---------------------------------------------------

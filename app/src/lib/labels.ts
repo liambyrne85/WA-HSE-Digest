@@ -3,27 +3,31 @@ import type {
   WorkflowModule, WorkflowTrigger, ModuleKey, AccessLevel, FormModule,
 } from './types';
 
-export const ROLES: AppRole[] = ['admin', 'hset', 'project_manager', 'supervisor', 'worker'];
+/** The three roles people can be given. */
+export const ROLES: AppRole[] = ['worker', 'project_manager', 'admin'];
 export const ROLE_LABEL: Record<AppRole, string> = {
-  admin: 'Admin',
-  hset: 'HSET',
-  project_manager: 'Project Manager',
-  supervisor: 'Supervisor',
-  worker: 'Worker',
+  admin: 'Administrator',
+  hset: 'Manager',
+  project_manager: 'Manager',
+  supervisor: 'Manager',
+  worker: 'User',
 };
+/** hset / supervisor are older roles: treat them as Manager everywhere in the app. */
+export const roleTier = (r: AppRole | null | undefined): 'admin' | 'manager' | 'user' | null =>
+  !r ? null : r === 'admin' ? 'admin' : r === 'worker' ? 'user' : 'manager';
 export const ROLE_COLOR: Record<AppRole, BadgeColor> = {
   admin: 'purple',
   hset: 'blue',
   project_manager: 'blue',
-  supervisor: 'slate',
+  supervisor: 'blue',
   worker: 'slate',
 };
 export const ROLE_DESCRIPTION: Record<AppRole, string> = {
-  admin: 'Sees everything. Manages people, projects, settings and forms.',
-  hset: 'Sees everything. Manages safety forms, workflow and lists.',
-  project_manager: 'Sees the people and records on their assigned projects.',
-  supervisor: 'Sees the people and records on their assigned projects.',
-  worker: 'Sees their own submissions and their primary project.',
+  admin: 'Sees everything. Sets up people, access, projects, assets, forms and settings.',
+  hset: 'Runs their team and projects: sees team actions and records, approves, adds plant and projects.',
+  project_manager: 'Runs their team and projects: sees team actions and records, approves, adds plant and projects.',
+  supervisor: 'Runs their team and projects: sees team actions and records, approves, adds plant and projects.',
+  worker: 'Completes pre-starts, logs safety forms and works their own actions.',
 };
 
 export const PROJECT_STATUS: Record<ProjectStatus, { label: string; color: BadgeColor }> = {
@@ -53,6 +57,8 @@ export const TEMPLATE_STATUS: Record<TemplateStatus, { label: string; color: Bad
 
 export const QUESTION_TYPE: Record<QuestionType, { label: string; hint: string }> = {
   pass_fail_na: { label: 'Pass / Fail / N/A', hint: 'Inspection item' },
+  person: { label: 'Person', hint: 'Pick people from the directory' },
+  asset: { label: 'Plant or equipment', hint: 'Pick from the plant register' },
   yes_no: { label: 'Yes / No', hint: 'Simple confirmation' },
   text: { label: 'Text', hint: 'Free-text answer' },
   number: { label: 'Number', hint: 'Readings, quantities, scores' },
@@ -66,17 +72,17 @@ export const QUESTION_TYPE: Record<QuestionType, { label: string; hint: string }
 
 export const MODULE_LABEL: Record<WorkflowModule, string> = {
   safety_event: 'Safety Events',
-  daily_field_report: 'Daily Field Reports',
-  plant_prestart: 'Plant Pre-Starts',
-  audit: 'Audits & Inspections',
+  daily_field_report: 'Daily Work Log',
+  plant_prestart: 'Pre-Starts',
+  audit: 'Inspections',
   risk_assessment: 'Risk Assessments',
   timesheet: 'Timesheets / Hours',
-  training: 'Licences & Tickets',
+  training: 'Training & Competency',
   field_leadership: 'Field Leadership',
   investigation: 'Investigations',
   action: 'Actions',
-  vehicle: 'Vehicles & Plant',
-  scaffold: 'Scaffolds',
+  vehicle: 'Plant & Equipment',
+  scaffold: 'Scaffolding',
 };
 
 /** Built-in names for every switchable module (Admin can rename them). */
@@ -85,6 +91,7 @@ export const MODULE_KEY_LABEL: Record<ModuleKey, string> = {
   people: 'People',
   projects: 'Projects & Sites',
   approvals: 'Approvals',
+  wellbeing: 'Wellbeing',
 };
 
 export const ACCESS_LEVEL: Record<AccessLevel, { label: string; short: string; hint: string; color: BadgeColor }> = {
@@ -197,6 +204,11 @@ export const MODULE_RECIPIENTS: Record<WorkflowModule, { key: string; label: str
   vehicle: [{ key: 'assignee', label: 'Operator' }, { key: 'creator', label: 'Person who added it' }],
   scaffold: [{ key: 'assignee', label: 'Defect owner (defect rules)' }, { key: 'creator', label: 'Person who registered it' }],
 };
+/** Recipients every module offers. */
+export const COMMON_RECIPIENTS: { key: string; label: string }[] = [
+  { key: 'manager', label: 'Their direct manager' },
+  { key: 'module_full', label: 'Everyone with full access to this module (e.g. the safety team)' },
+];
 
 export const FORM_MODULES: FormModule[] = ['safety_event', 'daily_field_report', 'plant_prestart', 'audit', 'risk_assessment', 'timesheet', 'field_leadership'];
 export const isFormModule = (m: string): m is FormModule => (FORM_MODULES as string[]).includes(m);
@@ -359,4 +371,29 @@ export function applyStatusLabels(pipelines: { module: WorkflowModule; statuses:
 /** Label and colour of a built-in status (after any Admin changes). */
 export function builtInStatus(module: WorkflowModule, key: string, fallback: { label: string; color: BadgeColor | string }) {
   return STATUS_OVERRIDES[module]?.[key] ?? fallback;
+}
+
+// ---- Plant & Equipment -------------------------------------------------------
+export const ASSET_CATEGORY: Record<string, { label: string; short: string; prestart: string }> = {
+  mobile_plant: { label: 'Mobile Plant', short: 'Plant', prestart: 'Mobile plant pre-start' },
+  vehicle: { label: 'Vehicles', short: 'Vehicle', prestart: 'Vehicle pre-start' },
+  ladder: { label: 'Ladders', short: 'Ladder', prestart: 'Ladder pre-use check' },
+  electrical: { label: 'Electrical', short: 'Electrical', prestart: 'Electrical pre-use check' },
+};
+export const ASSET_CATEGORIES = ['mobile_plant', 'vehicle', 'ladder', 'electrical'] as const;
+/** Default compliance items for a new asset, by category. */
+export const COMPLIANCE_DEFAULTS: Record<string, { kind: string; label: string }[]> = {
+  mobile_plant: [{ kind: 'service', label: 'Service' }, { kind: 'inspection', label: 'Annual inspection' }],
+  vehicle: [{ kind: 'registration', label: 'Registration' }, { kind: 'service', label: 'Service' }],
+  ladder: [{ kind: 'inspection', label: '3-monthly inspection' }],
+  electrical: [{ kind: 'test_tag', label: 'Test and tag' }, { kind: 'rcd_test', label: 'RCD trip test' }],
+};
+export const SERVICE_KIND: Record<string, string> = { service: 'Service', repair: 'Repair', inspection: 'Inspection', test_tag: 'Test and tag' };
+
+/** Traffic light for a due or expiry date: valid, expiring within `soon` days, or expired. */
+export function dueLight(date: string | null | undefined, soon = 30, today = perthToday()): { key: 'valid' | 'soon' | 'expired' | 'none'; label: string; color: BadgeColor } {
+  if (!date) return { key: 'none', label: 'No date', color: 'slate' };
+  if (date < today) return { key: 'expired', label: 'Expired', color: 'red' };
+  if (date <= addDays(today, soon)) return { key: 'soon', label: 'Expiring soon', color: 'amber' };
+  return { key: 'valid', label: 'Valid', color: 'green' };
 }
