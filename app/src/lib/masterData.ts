@@ -31,6 +31,17 @@ export function useMasterData() {
   return useAsync(loadMasterData, []);
 }
 
+// One shared copy for form questions (many pickers on one page). Refreshed after a minute,
+// and whenever the signed-in person changes (demo role switcher).
+let shared: { at: number; who: string | null; p: Promise<MasterData> } | null = null;
+export function sharedMasterData(who: string | null) {
+  if (!shared || shared.who !== who || Date.now() - shared.at > 60_000) shared = { at: Date.now(), who, p: loadMasterData() };
+  return shared.p;
+}
+export function useSharedMasterData(who: string | null) {
+  return useAsync(() => sharedMasterData(who), [who]);
+}
+
 export function personOptions(md: Pick<MasterData, 'people' | 'orgs' | 'jobRoles'>, opts: { activeOnly?: boolean } = {}): ComboOption[] {
   return md.people
     .filter((p) => !opts.activeOnly || p.is_active !== false)

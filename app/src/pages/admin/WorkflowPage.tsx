@@ -9,7 +9,7 @@ import {
 import { useConfirm } from '../../contexts/ConfirmContext';
 import { useToast } from '../../contexts/ToastContext';
 import { api } from '../../lib/api';
-import { MODULE_FIELDS, MODULE_LABEL, MODULE_RECIPIENTS, MODULE_TRIGGERS, OPERATOR_LABEL, ROLE_LABEL, TRIGGER_LABEL, applyStatusLabels, isFormModule } from '../../lib/labels';
+import { COMMON_RECIPIENTS, MODULE_FIELDS, MODULE_LABEL, MODULE_RECIPIENTS, MODULE_TRIGGERS, OPERATOR_LABEL, ROLE_LABEL, TRIGGER_LABEL, applyStatusLabels, isFormModule } from '../../lib/labels';
 import type {
   ActionType, AppRole, BadgeColor, CustomEntity, CustomField, DirectoryEntry, FormTemplate, JobRole, LookupList, LookupValue, PipelineStatus, RuleAction, WorkflowModule, WorkflowPipeline, WorkflowRule, WorkflowTrigger,
 } from '../../lib/types';
@@ -17,7 +17,7 @@ import { errMsg, useAsync } from '../../lib/useAsync';
 
 type Tab = 'rules' | 'pipelines' | 'lists' | 'test';
 const MODULES = Object.keys(MODULE_LABEL) as WorkflowModule[];
-const ROLES: AppRole[] = ['admin', 'hset', 'project_manager', 'supervisor', 'worker'];
+const ROLES: AppRole[] = ['admin', 'project_manager', 'worker'];
 const COLORS: BadgeColor[] = ['slate', 'blue', 'amber', 'orange', 'green', 'red', 'purple'];
 const ACTION_META: Record<ActionType, { label: string; icon: typeof Bell }> = {
   in_app: { label: 'In-app alert', icon: Bell },
@@ -26,7 +26,9 @@ const ACTION_META: Record<ActionType, { label: string; icon: typeof Bell }> = {
 };
 
 function recipientLabel(r: string, module?: WorkflowModule, people: { id: string; full_name: string }[] = []) {
-  if (r.startsWith('role:')) return r === 'role:hset' ? 'HSET' : `${ROLE_LABEL[r.slice(5) as AppRole] ?? r.slice(5)}s`;
+  if (r.startsWith('role:')) return r === 'role:hset' ? 'HSE (old role)' : `${ROLE_LABEL[r.slice(5) as AppRole] ?? r.slice(5)}s`;
+  const common = COMMON_RECIPIENTS.find((x) => x.key === r);
+  if (common) return common.label;
   const special = module && MODULE_RECIPIENTS[module].find((x) => x.key === r);
   if (special) return special.label;
   if (r === 'submitter') return module === 'training' ? 'Licence holder' : 'Record submitter';
@@ -330,21 +332,25 @@ function RuleEditor({ initial, pipelines, values, jobRoles, templates, people, c
           {r.approval_chain?.map((s, i) => (
             <div key={i} className="flex flex-wrap items-end gap-2 rounded-lg bg-white p-3 ring-1 ring-violet-200">
               <span className="mb-2 flex h-8 w-8 items-center justify-center rounded-full bg-violet-600 text-sm font-bold text-white">{i + 1}</span>
-              <div className="min-w-[120px] flex-1">
-                <Field label="Approver role">
-                  <Select value={s.role} onChange={(e) => setR({ ...r, approval_chain: r.approval_chain!.map((x, j) => (j === i ? { ...x, role: e.target.value as AppRole } : x)) })}>
-                    {ROLES.filter((x) => x !== 'worker').map((x) => <option key={x} value={x}>{ROLE_LABEL[x]}</option>)}
+              <div className="min-w-[160px] flex-1">
+                <Field label="Approved by">
+                  <Select value={s.approver === 'line_manager' ? 'line_manager' : s.role}
+                    onChange={(e) => setR({ ...r, approval_chain: r.approval_chain!.map((x, j) => (j !== i ? x
+                      : e.target.value === 'line_manager' ? { ...x, approver: 'line_manager', role: 'project_manager', job_role_id: null }
+                      : { ...x, approver: undefined, role: e.target.value as AppRole })) })}>
+                    <option value="line_manager">Submitter's line manager</option>
+                    {ROLES.filter((x) => x !== 'worker').map((x) => <option key={x} value={x}>Any {ROLE_LABEL[x]}</option>)}
                   </Select>
                 </Field>
               </div>
-              <div className="min-w-[140px] flex-1">
+              {s.approver !== 'line_manager' && <div className="min-w-[140px] flex-1">
                 <Field label="Job role (optional)">
                   <Select value={s.job_role_id ?? ''} onChange={(e) => setR({ ...r, approval_chain: r.approval_chain!.map((x, j) => (j === i ? { ...x, job_role_id: e.target.value || null } : x)) })}>
                     <option value="">Any</option>
                     {jobRoles.filter((j) => j.applies_to.includes('internal')).map((j) => <option key={j.id} value={j.id}>{j.name}</option>)}
                   </Select>
                 </Field>
-              </div>
+              </div>}
               <div className="w-24">
                 <Field label="SLA (hrs)">
                   <Input type="number" min={1} value={s.sla_hours ?? ''} onChange={(e) => setR({ ...r, approval_chain: r.approval_chain!.map((x, j) => (j === i ? { ...x, sla_hours: Number(e.target.value) || null } : x)) })} />
@@ -378,7 +384,7 @@ function RuleEditor({ initial, pipelines, values, jobRoles, templates, people, c
                 <div>
                   <span className="label">Recipients</span>
                   <div className="flex flex-wrap gap-2">
-                    {[...ROLES.map((x) => `role:${x}`), ...MODULE_RECIPIENTS[module].map((x) => x.key)].map((rc) => {
+                    {[...ROLES.map((x) => `role:${x}`), ...COMMON_RECIPIENTS.map((x) => x.key), ...MODULE_RECIPIENTS[module].map((x) => x.key)].map((rc) => {
                       const on = a.recipients.includes(rc);
                       return (
                         <button key={rc} type="button" aria-pressed={on}
@@ -388,7 +394,7 @@ function RuleEditor({ initial, pipelines, values, jobRoles, templates, people, c
                         </button>
                       );
                     })}
-                    {a.recipients.filter((x) => !x.startsWith('role:') && !MODULE_RECIPIENTS[module].some((k) => k.key === x)).map((rc) => (
+                    {a.recipients.filter((x) => !(x.startsWith('role:') && ROLES.includes(x.slice(5) as AppRole)) && !COMMON_RECIPIENTS.some((k) => k.key === x) && !MODULE_RECIPIENTS[module].some((k) => k.key === x)).map((rc) => (
                       <span key={rc} className="inline-flex min-h-[44px] items-center gap-1 border-2 border-steel-900 bg-steel-900 px-3 text-sm font-semibold text-white">
                         {recipientLabel(rc, module, people)}
                         <button type="button" className="flex h-9 w-9 items-center justify-center" aria-label={`Remove ${recipientLabel(rc, module, people)}`} onClick={() => setAction(i, { ...a, recipients: a.recipients.filter((x) => x !== rc) })}><X className="h-4 w-4" /></button>
@@ -408,7 +414,7 @@ function RuleEditor({ initial, pipelines, values, jobRoles, templates, people, c
                         onClick={() => { setAction(i, { ...a, recipients: [...a.recipients, `email:${customEmail.trim()}`] }); setCustomEmail(''); }}>Add</Button>
                     </div>
                   )}
-                  {a.recipients.some((x) => ['role:project_manager', 'role:supervisor'].includes(x)) && <p className="mt-1 text-xs text-steel-500">Project Managers and Supervisors only get alerts for records on their projects (subcontractor leads: their own company's records only).</p>}
+                  {a.recipients.some((x) => ['role:project_manager', 'role:supervisor'].includes(x)) && <p className="mt-1 text-xs text-steel-500">Managers only get alerts for records on their projects (subcontractor Managers: their own company's records only).</p>}
                 </div>
                 <Field label="Message" hint={`Leave blank to use the rule name. You can add details: ${PLACEHOLDERS.map((x) => `{${x}}`).join(' ')} or an extra field's code in braces.`}>
                   <Input value={a.message ?? ''} onChange={(e) => setAction(i, { ...a, message: e.target.value })} placeholder="e.g. {reference} {title} is due {due_date}" />
@@ -469,7 +475,7 @@ function RulesTab({ rules, pipelines, people, onEdit, onToggle, onDelete }: {
                       <span key={s.step} className="contents">
                         <ArrowRight className="h-4 w-4 text-steel-500" />
                         <span className="inline-flex items-center gap-1.5 rounded-lg bg-violet-50 px-2.5 py-1.5 font-semibold text-violet-900 ring-1 ring-violet-200">
-                          <GitBranch className="h-4 w-4" />Approve: {ROLE_LABEL[s.role]}{s.sla_hours ? ` · ${s.sla_hours}h` : ''}
+                          <GitBranch className="h-4 w-4" />Approve: {s.approver === 'line_manager' ? 'line manager' : ROLE_LABEL[s.role]}{s.sla_hours ? ` · ${s.sla_hours}h` : ''}
                         </span>
                       </span>
                     ))}

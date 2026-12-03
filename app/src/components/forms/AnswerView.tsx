@@ -3,7 +3,10 @@ import { useEffect, useState } from 'react';
 import { api } from '../../lib/api';
 import { formatAnswerDate } from '../../lib/labels';
 import type { Question, TemplateSchema } from '../../lib/types';
+import { Link } from 'react-router-dom';
 import { Badge } from '../ui';
+import { useAuth } from '../../contexts/AuthContext';
+import { assetLabel, useSharedMasterData } from '../../lib/masterData';
 
 /** Shows a stored file reference (storage path or data URL) as an image. */
 export function StoredImage({ value, alt, className }: { value: string; alt: string; className?: string }) {
@@ -21,6 +24,23 @@ export function StoredImage({ value, alt, className }: { value: string; alt: str
     <a href={src} target="_blank" rel="noreferrer" className="block">
       <img src={src} alt={alt} className={clsx('rounded-lg border-2 border-steel-200 object-cover', className)} />
     </a>
+  );
+}
+
+function MasterNames({ type, ids }: { type: 'person' | 'asset'; ids: string[] }) {
+  const { profile } = useAuth();
+  const { data } = useSharedMasterData(profile?.id ?? null);
+  const name = (id: string) => {
+    if (type === 'person') return data?.people.find((p) => p.id === id)?.full_name ?? 'Person';
+    const a = data?.assets.find((x) => x.id === id);
+    return a ? assetLabel(a) : 'Plant item';
+  };
+  return (
+    <span className="flex flex-wrap gap-1.5">
+      {ids.map((id) => (type === 'asset' && data?.assets.some((x) => x.id === id)
+        ? <Link key={id} to={`/plant/${id}`} className="bg-steel-100 px-2 py-1 text-sm font-semibold underline-offset-2 hover:underline">{name(id)}</Link>
+        : <span key={id} className="bg-steel-100 px-2 py-1 text-sm font-semibold">{name(id)}</span>))}
+    </span>
   );
 }
 
@@ -45,6 +65,9 @@ function Value({ q, v }: { q: Question; v: unknown }) {
       );
     case 'signature':
       return <StoredImage value={v as string} alt="Signature" className="h-24 w-full max-w-xs bg-white object-contain" />;
+    case 'person':
+    case 'asset':
+      return <MasterNames type={q.type} ids={Array.isArray(v) ? (v as string[]) : [String(v)]} />;
     case 'table': {
       const rows = (v as Record<string, string>[]).filter((r) => Object.values(r ?? {}).some((x) => String(x ?? '').trim()));
       const cols = q.columns ?? [];

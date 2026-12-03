@@ -5,7 +5,9 @@ import { api } from '../../lib/api';
 import { blobToDataUrl, compressImage } from '../../lib/image';
 import { perthNowLocal, perthToday } from '../../lib/labels';
 import type { LookupValue, Question, TableColumn, TemplateSchema } from '../../lib/types';
-import { Button, Input, Select, Textarea } from '../ui';
+import { Button, Combobox, Input, Select, Textarea } from '../ui';
+import { useAuth } from '../../contexts/AuthContext';
+import { assetOptions, personOptions, useSharedMasterData } from '../../lib/masterData';
 
 export type Answers = Record<string, unknown>;
 
@@ -240,6 +242,17 @@ function useLookupOptions(schema: TemplateSchema) {
   return (key?: string) => values.filter((v) => v.list_key === key).map((v) => v.label);
 }
 
+/** People and Plant & Equipment questions pick from the shared master data. */
+function MasterPicker({ q, value, onChange }: { q: Question; value: unknown; onChange: (v: unknown) => void }) {
+  const { profile } = useAuth();
+  const { data } = useSharedMasterData(profile?.id ?? null);
+  const options = !data ? [] : q.type === 'person' ? personOptions(data, { activeOnly: true }) : assetOptions(data, q.assetCategory);
+  const placeholder = q.type === 'person' ? (q.multiple ? 'Add people' : 'Choose a person') : (q.multiple ? 'Add items' : 'Choose an item');
+  return q.multiple
+    ? <Combobox multiple aria-label={q.label} placeholder={placeholder} value={Array.isArray(value) ? (value as string[]) : []} onChange={onChange} options={options} />
+    : <Combobox aria-label={q.label} clearable placeholder={placeholder} value={typeof value === 'string' ? value : null} onChange={onChange} options={options} />;
+}
+
 export function QuestionInput({ q, answers, setAnswer, errors, negativeExtra }: {
   q: Question; answers: Answers; setAnswer: (id: string, v: unknown) => void; errors: Record<string, string>;
   /** extra content under a No / Fail answer (e.g. raise an action) */
@@ -292,6 +305,7 @@ export function QuestionInput({ q, answers, setAnswer, errors, negativeExtra }: 
       {q.type === 'photo' && <PhotoInput value={v as string[]} onChange={(x) => setAnswer(q.id, x)} required={q.required} />}
       {q.type === 'signature' && <SignaturePad value={v as string} onChange={(x) => setAnswer(q.id, x)} />}
       {q.type === 'table' && <TableInput columns={q.columns ?? []} value={v as Row[]} onChange={(x) => setAnswer(q.id, x)} />}
+      {(q.type === 'person' || q.type === 'asset') && <MasterPicker q={q} value={v} onChange={(x) => setAnswer(q.id, x)} />}
 
       {q.photoOnFail && isNegative(q, v) && (
         <div className="mt-3 rounded-lg bg-red-50 p-3">

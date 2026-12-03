@@ -226,6 +226,8 @@ export interface Question {
   fieldKey?: string;
   /** person / asset: pick more than one */
   multiple?: boolean;
+  /** asset questions: only items in this category */
+  assetCategory?: AssetCategory;
 }
 
 export interface Section {
