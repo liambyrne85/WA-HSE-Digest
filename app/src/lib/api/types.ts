@@ -6,7 +6,7 @@ import type {
   Scaffold, ScaffoldChecklist, ChecklistSection, ScaffoldDefect, ScaffoldInspection, ScaffoldInspectionInput, LicenceClass,
   WorkflowModule, WorkflowPipeline, WorkflowRule, WorkflowTrigger, RecordApproval, RecordEvent, RecordRow,
   AppModule, AccessProfile, CustomField, CustomEntity, ModuleLevels,
-  AssetService, WellbeingCheckin, WellbeingCheckinInput, WellbeingResource, TeamWellbeingSummary,
+  AssetService, WellbeingCheckin, WellbeingCheckinInput, WellbeingResource, TeamWellbeingSummary, WellbeingPackImport,
 } from '../types';
 
 export interface RecordInput {
@@ -213,6 +213,8 @@ export interface Api {
   listWellbeingResources(): Promise<WellbeingResource[]>;
   /** Admin: add or edit a support line, monthly pack or session (archive with archived_at) */
   saveWellbeingResource(r: Partial<WellbeingResource>): Promise<WellbeingResource>;
+  /** Publish a whole month (pack, videos and sessions); an earlier pack for that month is archived. Returns the pack id. */
+  importWellbeingPack(p: WellbeingPackImport): Promise<string>;
   /** Admin: upload a monthly pack (PDF); returns a storage reference */
   uploadWellbeingFile(resourceId: string, file: File): Promise<string>;
 

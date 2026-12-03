@@ -28,6 +28,7 @@ import SafetyHubPage from './pages/SafetyHubPage';
 import OrgChartPage from './pages/OrgChartPage';
 import AccessControlPage from './pages/admin/AccessControlPage';
 import WellbeingPage, { WellbeingManagePage } from './pages/WellbeingPage';
+import WellbeingPackPage from './pages/WellbeingPackPage';
 import ActionsPage from './pages/ActionsPage';
 import ActionDetailPage from './pages/ActionDetailPage';
 import ScaffoldsPage from './pages/scaffolds/ScaffoldsPage';
@@ -112,6 +113,8 @@ export default function App() {
         <Route path="/hazards" element={<RequireModule module="safety_event"><ModulePage key="hazards" module="safety_event" view={HAZARDS} /></RequireModule>} />
         <Route path="/wellbeing" element={<RequireModule module="wellbeing"><WellbeingPage /></RequireModule>} />
         <Route path="/wellbeing/manage" element={<RequireModule module="wellbeing" min={4}><WellbeingManagePage /></RequireModule>} />
+        <Route path="/wellbeing/pack" element={<RequireModule module="wellbeing"><WellbeingPackPage /></RequireModule>} />
+        <Route path="/wellbeing/pack/:month" element={<RequireModule module="wellbeing"><WellbeingPackPage /></RequireModule>} />
         <Route path="/dfr" element={<RequireModule module="daily_field_report"><ModulePage key="daily_field_report" module="daily_field_report" /></RequireModule>} />
         <Route path="/timesheets" element={<RequireModule module="timesheet"><ModulePage key="timesheet" module="timesheet" /></RequireModule>} />
         <Route path="/prestart" element={<RequireModule module="plant_prestart"><ModulePage key="plant_prestart" module="plant_prestart" /></RequireModule>} />

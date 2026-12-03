@@ -308,7 +308,7 @@ function BottomNav({ onQuick, onMenu }: { onQuick: () => void; onMenu: () => voi
   const HomeIcon = navItems.find((n) => n.to === '/')!.icon;
   const short = (label: string) => (label.length > 11 ? label.split(/[\s&]+/)[0]! : label);
   return (
-    <nav className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t-2 border-steel-200 bg-white lg:hidden" aria-label="Primary">
+    <nav className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t-2 border-steel-200 bg-white lg:hidden print:hidden" aria-label="Primary">
       <div className="mx-auto flex max-w-lg items-stretch">
         <NavLink to="/" end className={cls}><HomeIcon className="h-6 w-6" />Home</NavLink>
         {S1 && <NavLink to={S1.to} className={cls}><S1.icon className="h-6 w-6" />{short(S1.label)}</NavLink>}
@@ -341,9 +341,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div className={clsx('min-h-screen', rail ? 'lg:pl-[72px]' : 'lg:pl-72')}>
+    <div className={clsx('min-h-screen print:pl-0', rail ? 'lg:pl-[72px]' : 'lg:pl-72')}>
       {/* Desktop sidebar */}
-      <aside className={clsx('fixed inset-y-0 left-0 z-30 hidden flex-col bg-steel-900 py-5 lg:flex', rail ? 'w-[72px] px-2' : 'w-72 px-4')}>
+      <aside className={clsx('fixed inset-y-0 left-0 z-30 hidden flex-col bg-steel-900 py-5 lg:flex print:!hidden', rail ? 'w-[72px] px-2' : 'w-72 px-4')}>
         <div className={clsx('mb-6 flex items-center', rail ? 'justify-center' : 'justify-between px-2')}>
           {!rail && <Brand />}
           <button type="button" onClick={() => setRailMode(!rail)} aria-label={rail ? 'Expand menu' : 'Collapse menu'} title={rail ? 'Expand menu' : 'Collapse menu'}
@@ -367,7 +367,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </aside>
 
       {/* Top bar */}
-      <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-steel-200 bg-white/95 px-4 backdrop-blur lg:px-8">
+      <header className="sticky top-0 z-20 flex h-16 print:hidden items-center justify-between gap-3 border-b border-steel-200 bg-white/95 px-4 backdrop-blur lg:px-8">
         <div className="lg:hidden"><Brand dark={false} /></div>
         <div className="hidden min-w-0 items-center gap-2 text-sm text-steel-500 lg:flex">
           <span className="truncate font-semibold text-steel-700">{profile?.full_name}</span>
@@ -383,7 +383,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-4 pb-32 pt-5 sm:px-6 lg:px-8 lg:pb-12 lg:pt-8">{children}</main>
+      <main className="mx-auto max-w-7xl px-4 pb-32 pt-5 sm:px-6 lg:px-8 lg:pb-12 lg:pt-8 print:max-w-none print:p-0">{children}</main>
 
       <BottomNav onQuick={() => setQuick(true)} onMenu={() => setMenu(true)} />
       <QuickLogSheet open={quick} onClose={() => setQuick(false)} />

@@ -764,6 +764,64 @@ export interface WellbeingResource {
   sort_order: number;
   archived_at: string | null;
   created_at: string;
+  /** packs: topic, intro, tips, videos; sessions: online or in person, host, cost */
+  content?: WellbeingContent;
+}
+export interface PackVideo {
+  title: string;
+  url: string;
+  source?: string | null;
+  minutes?: number | null;
+  topic?: string | null;
+  captions?: boolean | null;
+  why?: string | null;
+}
+export interface PackSupport { name: string; phone?: string | null; url?: string | null; summary?: string | null }
+export interface WellbeingContent {
+  main_topic?: string;
+  intro?: string;
+  tips?: string[];
+  videos?: PackVideo[];
+  extra_support?: PackSupport[];
+  checked_on?: string | null;
+  mode?: 'online' | 'in_person';
+  host?: string | null;
+  minutes?: number | null;
+  cost?: string | null;
+  recording?: boolean | null;
+  family_welcome?: boolean | null;
+  region?: string | null;
+}
+/** What the monthly wellbeing agent produces; published with importWellbeingPack. */
+export interface PackSessionInput {
+  title: string;
+  starts_at: string;
+  host?: string | null;
+  minutes?: number | null;
+  cost?: string | null;
+  summary?: string | null;
+  register_url?: string | null;
+  /** online */
+  dial_in?: string | null;
+  recording?: boolean | null;
+  /** in person */
+  venue?: string | null;
+  suburb?: string | null;
+  state?: string | null;
+  region?: string | null;
+  family_welcome?: boolean | null;
+}
+export interface WellbeingPackImport {
+  month: string;
+  title?: string | null;
+  main_topic: string;
+  intro?: string | null;
+  tips?: string[];
+  videos?: PackVideo[];
+  online_sessions?: PackSessionInput[];
+  in_person_sessions?: PackSessionInput[];
+  extra_support?: PackSupport[];
+  checked_on?: string | null;
 }
 export interface TeamWellbeingSummary {
   team_size: number;

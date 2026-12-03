@@ -1,6 +1,6 @@
 import { clsx } from 'clsx';
 import {
-  Archive, CalendarDays, CheckCircle2, ExternalLink, FileText, HeartPulse, Lock, MapPin, MessageCircle, Pencil, Phone, Plus, Upload, Users, Video, XCircle,
+  Archive, ArrowRight, BookOpen, CalendarDays, CheckCircle2, ExternalLink, FileJson, FileText, HeartPulse, Lock, MapPin, MessageCircle, Pencil, Phone, Plus, Upload, Users, Video, XCircle,
 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -12,6 +12,7 @@ import { api } from '../lib/api';
 import { TZ, formatDate, perthToday } from '../lib/labels';
 import type { WellbeingCheckin, WellbeingCheckinInput, WellbeingResource } from '../lib/types';
 import { errMsg, useAsync } from '../lib/useAsync';
+import { ImportPackModal, packSessions } from './WellbeingPackPage';
 
 const tel = (n: string) => `tel:${n.replace(/[^\d+]/g, '')}`;
 const when = (iso: string) => new Date(iso).toLocaleString('en-AU', { timeZone: TZ, weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -133,6 +134,7 @@ export default function WellbeingPage() {
   const crisis = data.resources.filter((r) => r.kind === 'support' && r.is_crisis);
   const support = data.resources.filter((r) => r.kind === 'support' && !r.is_crisis);
   const packs = data.resources.filter((r) => r.kind === 'pack').sort((a, b) => (b.month ?? '').localeCompare(a.month ?? ''));
+  const current = packs.find((p) => p.month && p.month <= `${today.slice(0, 7)}-01`) ?? packs[packs.length - 1];
   const nowIso = new Date().toISOString();
   const sessions = data.resources.filter((r) => r.kind === 'session' && (!r.starts_at || r.starts_at >= nowIso)).sort((a, b) => (a.starts_at ?? '').localeCompare(b.starts_at ?? ''));
 
@@ -162,6 +164,22 @@ export default function WellbeingPage() {
         </div>
       )}
 
+      {/* This month's pack */}
+      {current?.content?.main_topic && current.month && (
+        <Link to={`/wellbeing/pack/${current.month.slice(0, 7)}`}
+          className="mb-5 flex flex-col gap-4 border-l-[6px] border-ocean bg-ocean-tint p-5 hover:bg-white sm:flex-row sm:items-center">
+          <BookOpen className="hidden h-10 w-10 shrink-0 text-ocean sm:block" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-xs font-bold uppercase tracking-[0.12em] text-ocean">This month's pack · {monthLabel(current.month)}</span>
+            <span className="mt-1 block font-display text-2xl uppercase leading-tight text-steel-900">{current.content.main_topic}</span>
+            <span className="mt-1 block text-sm text-steel-700">
+              {current.content.videos?.length ?? 0} {current.content.videos?.length === 1 ? 'video' : 'videos'} · {packSessions(data.resources, current.month).filter((x) => x.content?.mode === 'online').length} online sessions · {packSessions(data.resources, current.month).filter((x) => x.content?.mode === 'in_person').length} on your R&amp;R
+            </span>
+          </span>
+          <span className="inline-flex min-h-[44px] items-center justify-center gap-2 bg-ocean px-5 text-sm font-bold uppercase tracking-[0.06em] text-white">Open the pack<ArrowRight className="h-4 w-4" /></span>
+        </Link>
+      )}
+
       <div className="grid gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="min-w-0 space-y-5">
           {can('wellbeing', 2) && <CheckIn today={mineToday} onDone={reload} />}
@@ -189,10 +207,11 @@ export default function WellbeingPage() {
                 <li key={r.id} className="px-4 py-4">
                   <div className="flex flex-wrap items-center gap-2">
                     {r.month && <Badge color={i === 0 ? 'blue' : 'slate'}>{monthLabel(r.month)}</Badge>}
-                    <p className="font-bold">{r.title}</p>
+                    <p className="font-bold">{r.content?.main_topic || r.title}</p>
                   </div>
-                  {r.summary && <p className="mt-1 whitespace-pre-line text-sm text-steel-700">{r.summary}</p>}
+                  {r.summary && <p className="mt-1 line-clamp-3 whitespace-pre-line text-sm text-steel-700">{r.summary}</p>}
                   <div className="mt-2 flex flex-wrap gap-2">
+                    {r.content?.main_topic && r.month && <Link to={`/wellbeing/pack/${r.month.slice(0, 7)}`}><Button size="sm" variant="secondary" icon={<BookOpen className="h-4 w-4" />}>Open the pack</Button></Link>}
                     {r.file_path && <OpenFile path={r.file_path} label="Open the pack" />}
                     {r.url && <a href={r.url} target="_blank" rel="noopener noreferrer"><Button size="sm" variant="secondary" icon={<ExternalLink className="h-4 w-4" />}>Read online</Button></a>}
                   </div>
@@ -284,6 +303,7 @@ export function WellbeingManagePage() {
   const confirm = useConfirm();
   const [tab, setTab] = useState<ManageTab>('pack');
   const [editing, setEditing] = useState<Partial<WellbeingResource> | null>(null);
+  const [importing, setImporting] = useState(false);
   const { data, loading, error, reload } = useAsync(() => api.listWellbeingResources(), []);
   if (loading && !data) return <Spinner />;
   if (error || !data) return <ErrorBanner message={error ?? 'Could not load resources'} onRetry={reload} />;
@@ -300,7 +320,10 @@ export function WellbeingManagePage() {
       <Link to="/wellbeing" className="mb-3 inline-flex min-h-[44px] items-center text-sm font-semibold text-steel-600 hover:text-steel-900">Wellbeing</Link>
       <PageHeader eyebrow="Settings" title="Wellbeing Resources"
         subtitle="Upload the monthly information pack, list sessions people can dial into or attend on R&R, and keep support services current."
-        actions={<Button icon={<Plus className="h-5 w-5" />} onClick={() => setEditing(blank[tab])}>{tab === 'pack' ? 'Add monthly pack' : tab === 'session' ? 'Add session' : 'Add support service'}</Button>} />
+        actions={<>
+          {tab === 'pack' && <Button icon={<FileJson className="h-5 w-5" />} onClick={() => setImporting(true)}>Import monthly pack</Button>}
+          <Button variant={tab === 'pack' ? 'secondary' : 'primary'} icon={<Plus className="h-5 w-5" />} onClick={() => setEditing(blank[tab])}>{tab === 'pack' ? 'Add a PDF pack' : tab === 'session' ? 'Add session' : 'Add support service'}</Button>
+        </>} />
       <Tabs<ManageTab> value={tab} onChange={setTab} tabs={[
         { key: 'pack', label: 'Monthly packs', count: data.filter((r) => r.kind === 'pack' && !r.archived_at).length },
         { key: 'session', label: 'Sessions', count: data.filter((r) => r.kind === 'session' && !r.archived_at).length },
@@ -326,6 +349,7 @@ export function WellbeingManagePage() {
         ))}
         {!list.length && <li className="px-4 py-8 text-center text-sm text-steel-500">Nothing yet.</li>}
       </ul>
+      {importing && <ImportPackModal existing={data} onClose={() => { setImporting(false); void reload(); }} />}
       {editing && <ResourceModal r={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void reload(); }} />}
     </div>
   );

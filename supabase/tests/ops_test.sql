@@ -176,6 +176,21 @@ select tests.login('11111111-1111-1111-1111-111111111111');
 insert into public.wellbeing_resources (kind, title, month, url) values ('pack', 'December pack', '2026-12-01', 'https://example.com/pack.pdf');
 insert into public.wellbeing_resources (kind, title, starts_at, dial_in) values ('session', 'Sleep and shift work', now() + interval '10 days', 'https://example.com/join');
 select tests.assert_count($$select 1 from public.wellbeing_resources where kind in ('pack', 'session')$$, 2, 'Admin adds a monthly pack and a session');
+select public.import_wellbeing_pack($${"month":"2027-01","main_topic":"Sleep and shift work","intro":"Sleep on swings.",
+  "tips":["Keep the room dark"],"videos":[{"title":"Sleeping on nights","url":"https://example.com/v1","minutes":6}],
+  "online_sessions":[{"title":"Sleep webinar","starts_at":"2027-01-14T18:30:00+08:00","dial_in":"https://example.com/join"}],
+  "in_person_sessions":[{"title":"Dads group","starts_at":"2027-01-20T10:00:00+08:00","venue":"Community Hall","suburb":"Joondalup","state":"WA"}]}$$::jsonb);
+select tests.assert_count($$select 1 from public.wellbeing_resources where kind = 'pack' and month = '2027-01-01' and archived_at is null
+  and content->>'main_topic' = 'Sleep and shift work' and jsonb_array_length(content->'videos') = 1$$, 1, 'a whole pack imports in one go');
+select tests.assert_count($$select 1 from public.wellbeing_resources where kind = 'session' and month = '2027-01-01' and archived_at is null
+  and (location = 'Online' or location = 'Community Hall, Joondalup WA')$$, 2, '… with its online and in-person sessions');
+select public.import_wellbeing_pack('{"month":"2027-01","main_topic":"Money","videos":[]}'::jsonb);
+select tests.assert_count($$select 1 from public.wellbeing_resources where month = '2027-01-01' and archived_at is not null$$, 3,
+  'importing a month again archives the earlier pack and its sessions');
+select tests.assert_fails($$select public.import_wellbeing_pack('{"month":"2027-02","main_topic":"x","videos":[{"title":"v","url":"http://x.com"}]}'::jsonb)$$,
+  'video links must be https');
+select tests.login('72727272-7272-7272-7272-727272727272');
+select tests.assert_fails($$select public.import_wellbeing_pack('{"month":"2027-03","main_topic":"x"}'::jsonb)$$, 'Users cannot publish a pack');
 reset role;
 
 -- ---------------------------------------------------------------------------

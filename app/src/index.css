@@ -56,3 +56,10 @@
   .pb-safe { padding-bottom: max(env(safe-area-inset-bottom), 0px); }
   .font-mono { font-variant-numeric: tabular-nums; }
 }
+
+/* Printing (wellbeing packs): keep the colour fields, A4 margins, no app chrome. */
+@media print {
+  @page { size: A4; margin: 12mm; }
+  html, body { background: #fff !important; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

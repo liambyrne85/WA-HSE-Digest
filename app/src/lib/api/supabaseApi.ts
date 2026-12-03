@@ -453,6 +453,9 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
       const q = id ? sb.from('wellbeing_resources').update(row).eq('id', id) : sb.from('wellbeing_resources').insert(row);
       return unwrap(await q.select().single()) as WellbeingResource;
     },
+    async importWellbeingPack(p) {
+      return unwrap(await sb.rpc('import_wellbeing_pack', { p })) as string;
+    },
     async uploadWellbeingFile(resourceId, file) {
       const me = unwrap(await sb.from('profiles').select('organization_id').eq('id', await uid()).single()) as { organization_id: string };
       const ext = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'pdf';

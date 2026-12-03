@@ -14,7 +14,7 @@ import type {
  * policies so each role sees what it would see in production. It is NOT a
  * security boundary — production access control lives in Postgres RLS.
  */
-const DB_KEY = 'fieldops-demo-db-v13';
+const DB_KEY = 'fieldops-demo-db-v14';
 const SESSION_KEY = 'fieldops-demo-session';
 
 // A tiny signature image for the seeded inspections.
@@ -1829,6 +1829,37 @@ export function createDemoApi(): Api {
       audit('wellbeing_resources', row.id, 'insert', null, row);
       commit();
       return delay(row);
+    },
+    async importWellbeingPack(p) {
+      requireMe();
+      if (!full('wellbeing')) throw new Error('Only people with full Wellbeing access can publish a pack');
+      if (!/^\d{4}-\d{2}(-01)?$/.test(p.month ?? '')) throw new Error('month must look like 2027-01');
+      if (!p.main_topic?.trim()) throw new Error('main_topic is required');
+      for (const v of p.videos ?? []) if (!/^https:\/\//i.test(v.url ?? '')) throw new Error(`Video "${v.title}" needs an https:// link`);
+      const month = `${p.month.slice(0, 7)}-01`;
+      const stamp = nowIso();
+      db.wellbeingResources = db.wellbeingResources ?? [];
+      for (const r of db.wellbeingResources) {
+        if (!r.archived_at && r.month === month && (r.kind === 'pack' || (r.kind === 'session' && r.content?.mode))) {
+          audit('wellbeing_resources', r.id, 'update', { ...r }, { ...r, archived_at: stamp });
+          r.archived_at = stamp;
+        }
+      }
+      const base = { phone: null, file_path: null, is_crisis: false, sort_order: 100, archived_at: null, created_at: stamp, month, dial_in: null, location: null, starts_at: null, url: null };
+      const name = new Date(`${month}T00:00:00Z`).toLocaleDateString('en-AU', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+      const pack: WellbeingResource = { ...base, id: uuid(), kind: 'pack', title: p.title?.trim() || `Wellbeing pack – ${name}`, summary: p.intro?.trim() || null,
+        content: { main_topic: p.main_topic.trim(), intro: p.intro ?? '', tips: p.tips ?? [], videos: p.videos ?? [], extra_support: p.extra_support ?? [], checked_on: p.checked_on ?? null } };
+      const rows: WellbeingResource[] = [pack];
+      for (const s of p.online_sessions ?? []) rows.push({ ...base, id: uuid(), kind: 'session', title: s.title.trim(), summary: s.summary ?? null,
+        starts_at: new Date(s.starts_at).toISOString(), location: 'Online', dial_in: s.dial_in ?? null, url: s.register_url ?? null,
+        content: { mode: 'online', host: s.host ?? null, minutes: s.minutes ?? null, cost: s.cost ?? null, recording: s.recording ?? null } });
+      for (const s of p.in_person_sessions ?? []) rows.push({ ...base, id: uuid(), kind: 'session', title: s.title.trim(), summary: s.summary ?? null,
+        starts_at: new Date(s.starts_at).toISOString(), url: s.register_url ?? null,
+        location: [s.venue?.trim(), [s.suburb, s.state].filter(Boolean).join(' ')].filter(Boolean).join(', ') || null,
+        content: { mode: 'in_person', host: s.host ?? null, minutes: s.minutes ?? null, cost: s.cost ?? null, family_welcome: s.family_welcome ?? null, region: s.region ?? null } });
+      for (const r of rows) { db.wellbeingResources.push(r); audit('wellbeing_resources', r.id, 'insert', null, r); }
+      commit();
+      return delay(pack.id);
     },
     async uploadWellbeingFile(_resourceId, file) {
       if (!full('wellbeing')) throw new Error('Only Administrators add wellbeing resources');
