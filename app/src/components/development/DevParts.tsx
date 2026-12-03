@@ -88,7 +88,7 @@ export function EnrolmentCard({ e, cat, people, events, viewer, canManage, isAdm
 
   return (
     <li className={clsx('border bg-white p-4', overdue ? 'border-red-300 border-l-4 border-l-red-600' : 'border-steel-200')}>
-      <div className="flex flex-wrap items-start justify-between gap-2">
+      <div className="flex flex-col-reverse items-start gap-2 sm:flex-row sm:justify-between">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
             {tiers.map((t) => <span key={t.tier.id} className="text-[11px] font-bold uppercase tracking-wider text-steel-500">{t.tier.name} · {t.core ? 'core' : 'elective'}</span>)}
@@ -101,7 +101,7 @@ export function EnrolmentCard({ e, cat, people, events, viewer, canManage, isAdm
       </div>
 
       <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
-        {e.due_date && <div className={clsx('flex gap-1', overdue ? 'font-bold text-red-700' : 'text-steel-700')}><dt>Due</dt><dd>{formatDate(e.due_date)}</dd></div>}
+        {e.due_date && open && <div className={clsx('flex gap-1', overdue ? 'font-bold text-red-700' : 'text-steel-700')}><dt>Due</dt><dd>{formatDate(e.due_date)}</dd></div>}
         <div className="flex gap-1 text-steel-700">
           <dt className="sr-only">Source</dt>
           <dd>{e.source === 'self' ? (own ? 'You enrolled' : 'Enrolled themselves') : `Assigned by ${e.assigned_by === meId ? 'you' : nameOf(people, e.assigned_by)}`}{fromTier ? ` (${fromTier.name} pathway)` : ''}</dd>

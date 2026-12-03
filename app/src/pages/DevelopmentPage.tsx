@@ -198,8 +198,8 @@ function BrowseTab({ data, meId, canEnrol, reload }: { data: DevData; meId: stri
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
-        <label className="relative lg:col-span-2">
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <label className="relative">
           <span className="sr-only">Search courses</span>
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-steel-500" />
           <Input className="pl-9" placeholder="Search courses" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -218,7 +218,7 @@ function BrowseTab({ data, meId, canEnrol, reload }: { data: DevData; meId: stri
         <Select aria-label="Length" value={dur} onChange={(e) => setDur(e.target.value as DurationFilter)}>
           {(Object.keys(DURATION) as DurationFilter[]).map((k) => <option key={k} value={k}>{DURATION[k]}</option>)}
         </Select>
-        <Select aria-label="Diplomas" value={diploma} onChange={(e) => setDiploma(e.target.value as typeof diploma)} className="lg:col-start-6">
+        <Select aria-label="Diplomas" value={diploma} onChange={(e) => setDiploma(e.target.value as typeof diploma)}>
           <option value="">Diplomas and short courses</option><option value="yes">Diplomas only</option><option value="no">No diplomas</option>
         </Select>
       </div>
