@@ -1,7 +1,7 @@
 import {
   AlertTriangle, Blocks, BookOpen, Briefcase, CheckSquare, ClipboardCheck, Clock, Construction, FileText, GraduationCap, HardHat, HeartPulse, Home,
   KeyRound, LayoutGrid, LayoutTemplate, ListChecks, MapPin, Network, Palette, Search, Settings, ShieldAlert, ShieldCheck, SlidersHorizontal, Target,
-  Truck, User, Users, Workflow, Wrench, type LucideIcon,
+  Truck, User, Users, Workflow, Wrench, TrendingUp, type LucideIcon,
 } from 'lucide-react';
 import type { AccessLevel, AppModule, AppRole, ModuleKey } from '../../lib/types';
 
@@ -59,6 +59,7 @@ export const NAV: NavItem[] = [
   { to: '/people', label: 'Directory', icon: Users, module: 'people', group: 'people', fixedLabel: true, labelFor: { project_manager: 'My Team', supervisor: 'My Team', hset: 'My Team' } },
   { to: '/people/org', label: 'Org Chart', icon: Network, roles: ALL, group: 'people' },
   { to: '/training', label: 'Training & Competency', icon: GraduationCap, module: 'training', group: 'people', labelFor: { worker: 'My Training' } },
+  { to: '/development', label: 'Development', icon: TrendingUp, module: 'development', group: 'people' },
   { to: '/people/access', label: 'Access Control', icon: KeyRound, roles: ['admin'], group: 'people' },
 
   { to: '/projects', label: 'Projects & Sites', icon: MapPin, module: 'projects', group: 'work' },

@@ -29,6 +29,8 @@ import OrgChartPage from './pages/OrgChartPage';
 import AccessControlPage from './pages/admin/AccessControlPage';
 import WellbeingPage, { WellbeingManagePage } from './pages/WellbeingPage';
 import WellbeingPackPage from './pages/WellbeingPackPage';
+import DevelopmentPage from './pages/DevelopmentPage';
+import DevelopmentPersonPage from './pages/DevelopmentTeam';
 import ActionsPage from './pages/ActionsPage';
 import ActionDetailPage from './pages/ActionDetailPage';
 import ScaffoldsPage from './pages/scaffolds/ScaffoldsPage';
@@ -102,6 +104,9 @@ export default function App() {
         <Route path="/" element={<DashboardPage />} />
         <Route path="/projects" element={<RequireModule module="projects"><ProjectsPage /></RequireModule>} />
         <Route path="/training" element={<RequireModule module="training"><TrainingPage /></RequireModule>} />
+        <Route path="/development" element={<RequireModule module="development"><DevelopmentPage /></RequireModule>} />
+        <Route path="/development/person/:id" element={<RequireModule module="development"><DevelopmentPersonPage /></RequireModule>} />
+        <Route path="/development/:tab" element={<RequireModule module="development"><DevelopmentPage /></RequireModule>} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/crew" element={<Navigate to="/people" replace />} />
         <Route path="/people" element={<RequireModule module="people"><PeoplePage /></RequireModule>} />
