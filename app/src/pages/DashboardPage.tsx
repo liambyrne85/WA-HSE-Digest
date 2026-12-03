@@ -111,14 +111,14 @@ export default function DashboardPage() {
           </div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:w-auto">
             {can('plant_prestart', 2) && (
-              <Button variant="secondary" size="lg" className="border-white bg-transparent text-white hover:bg-steel-800" icon={<Wrench className="h-5 w-5" />}
+              <Button variant="onDark" size="lg" icon={<Wrench className="h-5 w-5" />}
                 onClick={() => nav('/prestart?new=1')}>New Pre-Start</Button>
             )}
             {can('safety_event', 2) && (
               <Button variant="accent" size="lg" icon={<ShieldAlert className="h-5 w-5" />} onClick={() => nav('/safety?new=1')}>Log Safety Form</Button>
             )}
             {can('action', 2) && (
-              <Button variant="secondary" size="lg" className="border-white bg-transparent text-white hover:bg-steel-800" icon={<ListPlus className="h-5 w-5" />}
+              <Button variant="onDark" size="lg" icon={<ListPlus className="h-5 w-5" />}
                 onClick={() => setRaising(true)}>Raise Action</Button>
             )}
           </div>

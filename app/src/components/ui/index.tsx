@@ -6,7 +6,7 @@ import type { BadgeColor } from '../../lib/types';
 // ---------------------------------------------------------------------------
 // Button — min 44px touch targets; "lg" = 56px for field use.
 // ---------------------------------------------------------------------------
-type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'dark' | 'accent';
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'dark' | 'accent' | 'onDark';
 type Size = 'sm' | 'md' | 'lg';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -25,6 +25,7 @@ const variants: Record<Variant, string> = {
   ghost: 'border-2 border-transparent text-steel-900 hover:bg-steel-100',
   danger: 'border-2 border-red-600 bg-red-600 text-white hover:opacity-90',
   dark: 'border-2 border-steel-900 bg-steel-900 text-white hover:border-steel-700 hover:bg-steel-700',
+  onDark: 'border-2 border-white bg-transparent text-white hover:bg-steel-800',
   accent: 'border-2 border-hivis-500 bg-hivis-500 text-steel-900 hover:border-hivis-400 hover:bg-hivis-400',
 };
 const sizes: Record<Size, string> = {
