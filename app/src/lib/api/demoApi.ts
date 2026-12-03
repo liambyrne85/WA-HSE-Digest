@@ -117,7 +117,9 @@ export function createDemoApi(): Api {
   const today = () => perthToday();
   const orgOf = (p?: Profile) => db.organizations.find((o) => o.id === p?.organization_id);
   const isAdmin = () => me()?.role === 'admin';
-  const isLeader = () => ['admin', 'hset'].includes(me()?.role ?? '');
+  // Administrators, and internal people with full Safety access (the HSE Manager), see everything — mirrors is_leader().
+  const isLeader = () => ['admin', 'hset'].includes(me()?.role ?? '')
+    || (!!me()?.is_active && orgOf(me())?.type === 'internal' && levelFor(me(), 'safety_event') >= 4);
   const isInternal = () => orgOf(me())?.type === 'internal';
   const isProjectLead = () => ['project_manager', 'supervisor'].includes(me()?.role ?? '');
   const requireLeader = () => {

@@ -192,3 +192,22 @@ select tests.assert_count($$select 1 from public.form_templates t join public.fo
   'Vehicle Pre-Start keeps its questions and is linked to the Vehicles category');
 select tests.assert_count($$select 1 from public.form_templates where name in ('Hazard Report', 'General Workplace Inspection', 'Ladder Pre-Use Check',
   'Electrical Equipment Pre-Use Check', 'Daily Work Log') and status = 'published'$$, 5, 'new forms are published');
+
+-- ---------------------------------------------------------------------------
+-- HSE Manager: full Safety access carries the old HSET powers
+-- ---------------------------------------------------------------------------
+reset role;
+select set_config('request.jwt.claims', '{}', false);
+update public.profiles set role = 'project_manager', access_profile_id = (select id from public.access_profiles where name = 'HSE Manager')
+ where id = '12121212-1212-1212-1212-121212121212';
+set role authenticated;
+select tests.login('12121212-1212-1212-1212-121212121212');
+select tests.assert_count($$select 1 where public.is_leader()$$, 1, '… and with full Safety access they still see everything');
+update public.workflow_rules set description = coalesce(description, '') where module = 'safety_event';
+select tests.assert_count($$select 1 where exists (select 1 from public.workflow_rules where module = 'safety_event')$$, 1, '… and look after workflow rules');
+select tests.login('71717171-7171-7171-7171-717171717171');
+select tests.assert_count($$select 1 where public.is_leader()$$, 0, 'a Manager without full Safety access is not a leader');
+select tests.assert_count($$select 1 from public.workflow_rules$$, 0, '… and cannot see workflow rules');
+reset role;
+select tests.assert_count($$select 1 from public.form_submissions where id = (select id from oa where k = 'dfr') and summary->>'form_kind' = 'worklog'$$, 1,
+  'records note their form kind');

@@ -35,6 +35,7 @@ export function computeSummary(schema: TemplateSchema, answers: Record<string, u
   const ev = typeof out.event_type === 'string' ? eventCategories[out.event_type.toLowerCase()] : undefined;
   if (ev) out.incident_category = ev;
   if (hours !== null && out.total_hours === undefined) out.total_hours = hours;
+  if (schema.settings?.kind) out.form_kind = schema.settings.kind;
   return out;
 }
 

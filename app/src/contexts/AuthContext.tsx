@@ -12,10 +12,10 @@ interface AuthState {
   company: Organization | null;
   /** Admin only: people, companies, projects' teams, settings */
   isAdmin: boolean;
-  /** Admin or HSET: sees everything, manages safety config, can approve anything */
+  /** Administrator, or an internal person with full Safety access (HSE Manager): sees everything, manages templates and workflow */
   isLeader: boolean;
   isHset: boolean;
-  /** Project Manager or Supervisor */
+  /** Manager tier (Project Manager, Supervisor, HSE) */
   isProjectLead: boolean;
   isWorker: boolean;
   /** belongs to a subcontractor company */
@@ -103,9 +103,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       role,
       company,
       isAdmin: role === 'admin',
-      isLeader: role === 'admin' || role === 'hset',
-      isHset: role === 'hset',
-      isProjectLead: role === 'project_manager' || role === 'supervisor',
+      isLeader: role === 'admin' || role === 'hset' || (company?.type === 'internal' && level('safety_event') >= 4),
+      isHset: role === 'hset' || (role !== 'admin' && company?.type === 'internal' && level('safety_event') >= 4),
+      isProjectLead: role === 'project_manager' || role === 'supervisor' || role === 'hset',
       isWorker: role === 'worker',
       isContractor: company?.type === 'contractor',
       modules,
