@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Api, ImportResult, Session } from './types';
-import type { RecordEvent, AssetService, WellbeingCheckin, WellbeingResource, TeamWellbeingSummary } from '../types';
+import type { RecordEvent, AssetService, WellbeingCheckin, WellbeingResource, TeamWellbeingSummary,
+  DevCourse, DevEnrolment, DevEnrolmentEvent, DevFocusArea, DevPathwayAssignment, DevPathwayCourse, DevTier, DevAssignResult } from '../types';
 type RecordDetailEvents = RecordEvent[];
 import type {
   AppSettings, AuditEntry, DirectoryEntry, Investigation, LeadershipTarget, Vehicle, ProjectMember, RecordApproval, RecordRow, FormTemplate, FormTemplateVersion, Invitation, JobRole, JobRoleRate, LookupList, LookupValue,
@@ -431,6 +432,85 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
       const files = row.files?.length ? await uploadList(row.files, `${me.organization_id}/${sid}`, 'service') : row.files;
       const q = id ? sb.from('asset_services').update({ ...row, files }).eq('id', id) : sb.from('asset_services').insert({ ...row, files: files ?? [], id: sid });
       return unwrap(await q.select().single()) as AssetService;
+    },
+
+    // ---- development -----------------------------------------------------------
+    async getDevCatalogue() {
+      const [tiers, focusAreas, courses, pathway] = await Promise.all([
+        sb.from('dev_tiers').select('id, code, name, description, sort_order').order('sort_order'),
+        sb.from('dev_focus_areas').select('id, name, sort_order').order('sort_order'),
+        sb.from('dev_courses').select('*').order('title'),
+        sb.from('dev_pathway_courses').select('id, tier_id, course_id, requirement, sort_order, archived_at').order('sort_order'),
+      ]);
+      return {
+        tiers: unwrap(tiers) as DevTier[], focusAreas: unwrap(focusAreas) as DevFocusArea[],
+        courses: (unwrap(courses) as DevCourse[]).map((c) => ({ ...c, est_hours_min: c.est_hours_min == null ? null : Number(c.est_hours_min), est_hours_max: c.est_hours_max == null ? null : Number(c.est_hours_max) })),
+        pathway: unwrap(pathway) as DevPathwayCourse[],
+      };
+    },
+    async listDevEnrolments() {
+      return unwrap(await sb.from('dev_enrolments').select('*').order('created_at', { ascending: false }).limit(10000)) as DevEnrolment[];
+    },
+    async listDevEvents(ids) {
+      if (!ids.length) return [];
+      return unwrap(await sb.from('dev_enrolment_events').select('*').in('enrolment_id', ids).order('created_at')) as DevEnrolmentEvent[];
+    },
+    async listDevPathwayAssignments() {
+      return unwrap(await sb.from('dev_pathway_assignments').select('*').order('created_at', { ascending: false })) as DevPathwayAssignment[];
+    },
+    async listDevTargets() {
+      const rows = unwrap(await sb.from('profiles').select('id, leadership_tier_id')) as { id: string; leadership_tier_id: string | null }[];
+      return Object.fromEntries(rows.map((r) => [r.id, r.leadership_tier_id]));
+    },
+    async devEnrolSelf(courseId) {
+      return unwrap(await sb.rpc('dev_enrol_self', { p_course: courseId })) as string;
+    },
+    async devAssignCourses(profileIds, courseIds, due, note) {
+      return unwrap(await sb.rpc('dev_assign_courses', { p_profiles: profileIds, p_courses: courseIds, p_due: due, p_note: note })) as DevAssignResult;
+    },
+    async devAssignPathway(profileIds, tierId, due, note) {
+      return unwrap(await sb.rpc('dev_assign_pathway', { p_profiles: profileIds, p_tier: tierId, p_due: due, p_note: note })) as DevAssignResult;
+    },
+    async devStart(id) {
+      check(await sb.rpc('dev_start', { p_enrolment: id }));
+    },
+    async devUploadCertificate(enrolmentId, file) {
+      const me = unwrap(await sb.from('profiles').select('organization_id').eq('id', await uid()).single()) as { organization_id: string };
+      const ext = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'pdf';
+      const path = `${me.organization_id}/${enrolmentId}/certificate-${Date.now()}.${ext}`;
+      const { error } = await sb.storage.from('form-uploads').upload(path, file, { contentType: file.type });
+      if (error) throw new Error(`Upload failed: ${error.message}`);
+      return `storage:form-uploads/${path}`;
+    },
+    async devSubmit(id, ev) {
+      check(await sb.rpc('dev_submit', { p_enrolment: id, p_certificate_url: ev.url, p_certificate_file: ev.file, p_note: ev.note }));
+    },
+    async devVerify(id, approve, comment) {
+      check(await sb.rpc('dev_verify', { p_enrolment: id, p_approve: approve, p_comment: comment }));
+    },
+    async devSetDueDate(id, due, comment) {
+      check(await sb.rpc('dev_set_due_date', { p_enrolment: id, p_due: due, p_comment: comment }));
+    },
+    async devWithdraw(id, comment) {
+      check(await sb.rpc('dev_withdraw', { p_enrolment: id, p_comment: comment }));
+    },
+    async devSetTier(profileId, tierId) {
+      check(await sb.rpc('dev_set_tier', { p_profile: profileId, p_tier: tierId }));
+    },
+    async saveDevCourse(c) {
+      const { id, created_at: _c, updated_at: _u, ...rest } = c;
+      const row = id
+        ? unwrap<DevCourse>(await sb.from('dev_courses').update(rest).eq('id', id).select().single())
+        : unwrap<DevCourse>(await sb.from('dev_courses').insert(rest).select().single());
+      return row;
+    },
+    async saveDevFocusArea(name) {
+      return unwrap(await sb.from('dev_focus_areas').insert({ name: name.trim(), sort_order: 1000 }).select('id, name, sort_order').single()) as DevFocusArea;
+    },
+    async saveDevPathwayCourse(pc) {
+      const { id: _i, ...rest } = pc;
+      return unwrap(await sb.from('dev_pathway_courses').upsert(rest, { onConflict: 'tier_id,course_id' })
+        .select('id, tier_id, course_id, requirement, sort_order, archived_at').single()) as DevPathwayCourse;
     },
 
     // ---- wellbeing ------------------------------------------------------------

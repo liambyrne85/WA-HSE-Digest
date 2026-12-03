@@ -7,6 +7,7 @@ import type {
 } from '../types';
 import { STARTER_CHECKLIST } from '../scaffoldLogic';
 import OPS_TEMPLATES from './opsTemplates.json';
+import { buildDevSeed, type DevDemoDb } from './devDemoSeed';
 
 export interface DemoDb {
   organizations: Organization[];
@@ -52,6 +53,7 @@ export interface DemoDb {
   assetServices: AssetService[];
   checkins: WellbeingCheckin[];
   wellbeingResources: WellbeingResource[];
+  dev: DevDemoDb;
 }
 
 const now = new Date().toISOString();
@@ -349,6 +351,7 @@ export const SEED_MODULES: AppModule[] = ([
   ['projects', 'Projects & Sites', 'Projects and sites'],
   ['approvals', 'Approvals', 'Approval steps waiting for a decision'],
   ['wellbeing', 'Wellbeing', 'Fit-for-work check-ins, support and resources'],
+  ['development', 'Development', 'Leadership pathways, courses and completions'],
 ] as [ModuleKey, string, string][]).map(([key, label, description], i) => ({ key, label, description, enabled: true, show_in_menu: true, sort_order: (i + 1) * 10 }));
 
 /** Mirrors role_default_level() in *_ops_platform.sql. */
@@ -633,6 +636,7 @@ export function buildDemoSeed(): DemoDb {
       svc('as-6', 'ld-1', 'inspection', -60, null, 'No damage; label readable.', 'pass'),
     ],
     checkins: [],
+    dev: buildDevSeed(),
     wellbeingResources: [
       res('wr-1', 'support', 'MATES in Construction', 'Free, confidential support for construction workers and their families, 24 hours a day. Talk to someone who knows the industry.', { phone: '1300 642 111', url: 'https://mates.org.au', sort_order: 1 }),
       res('wr-2', 'support', 'Emergency', 'If someone is in immediate danger, call 000.', { phone: '000', is_crisis: true, sort_order: 2 }),

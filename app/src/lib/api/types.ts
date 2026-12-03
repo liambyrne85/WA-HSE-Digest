@@ -7,6 +7,7 @@ import type {
   WorkflowModule, WorkflowPipeline, WorkflowRule, WorkflowTrigger, RecordApproval, RecordEvent, RecordRow,
   AppModule, AccessProfile, CustomField, CustomEntity, ModuleLevels,
   AssetService, WellbeingCheckin, WellbeingCheckinInput, WellbeingResource, TeamWellbeingSummary, WellbeingPackImport,
+  DevCatalogue, DevEnrolment, DevEnrolmentEvent, DevPathwayAssignment, DevAssignResult, DevCourse, DevFocusArea, DevPathwayCourse,
 } from '../types';
 
 export interface RecordInput {
@@ -217,6 +218,32 @@ export interface Api {
   importWellbeingPack(p: WellbeingPackImport): Promise<string>;
   /** Admin: upload a monthly pack (PDF); returns a storage reference */
   uploadWellbeingFile(resourceId: string, file: File): Promise<string>;
+
+  // development (People › Development)
+  /** tiers, focus areas, courses (active and inactive) and pathway links */
+  getDevCatalogue(): Promise<DevCatalogue>;
+  /** enrolments the signed-in person can see: their own, their reporting line's (Manager), everyone's (Admin/HR) */
+  listDevEnrolments(): Promise<DevEnrolment[]>;
+  listDevEvents(enrolmentIds: string[]): Promise<DevEnrolmentEvent[]>;
+  listDevPathwayAssignments(): Promise<DevPathwayAssignment[]>;
+  /** target pathway for each person the signed-in person can see */
+  listDevTargets(): Promise<Record<string, string | null>>;
+  devEnrolSelf(courseId: string): Promise<string>;
+  devAssignCourses(profileIds: string[], courseIds: string[], due: string | null, note: string | null): Promise<DevAssignResult>;
+  devAssignPathway(profileIds: string[], tierId: string, due: string | null, note: string | null): Promise<DevAssignResult>;
+  devStart(enrolmentId: string): Promise<void>;
+  /** upload a certificate (PDF or photo); returns a storage reference for devSubmit */
+  devUploadCertificate(enrolmentId: string, file: File): Promise<string>;
+  devSubmit(enrolmentId: string, evidence: { url: string | null; file: string | null; note: string | null }): Promise<void>;
+  devVerify(enrolmentId: string, approve: boolean, comment: string | null): Promise<void>;
+  devSetDueDate(enrolmentId: string, due: string | null, comment: string | null): Promise<void>;
+  devWithdraw(enrolmentId: string, comment: string | null): Promise<void>;
+  devSetTier(profileId: string, tierId: string | null): Promise<void>;
+  /** Admin/HR: add or edit a course (deactivate with is_active=false; never deleted) */
+  saveDevCourse(c: Partial<DevCourse>): Promise<DevCourse>;
+  saveDevFocusArea(name: string): Promise<DevFocusArea>;
+  /** Admin/HR: add a course to a pathway, change core/elective or order, or remove it (archived_at) */
+  saveDevPathwayCourse(pc: Pick<DevPathwayCourse, 'tier_id' | 'course_id'> & Partial<DevPathwayCourse>): Promise<DevPathwayCourse>;
 
   // QR page and tags
   /** what a scaff tag's QR code shows (no sign-in needed unless an Admin requires it) */

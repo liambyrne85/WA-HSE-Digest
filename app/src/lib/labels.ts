@@ -92,6 +92,7 @@ export const MODULE_KEY_LABEL: Record<ModuleKey, string> = {
   projects: 'Projects & Sites',
   approvals: 'Approvals',
   wellbeing: 'Wellbeing',
+  development: 'Development',
 };
 
 export const ACCESS_LEVEL: Record<AccessLevel, { label: string; short: string; hint: string; color: BadgeColor }> = {

@@ -1,12 +1,13 @@
 import type { Api, DemoAccount, Session } from './types';
 import { buildDemoSeed, seedLevel, type DemoDb } from './demoSeed';
+import { buildDevSeed } from './devDemoSeed';
 import { computeSummary, MODULE_PREFIX, nextStatus, recordDateFor, resolveSubmitStatus, ruleRecord } from '../recordsLogic';
-import { addDays, perthToday } from '../labels';
+import { addDays, formatDate, perthToday } from '../labels';
 import { bestScaffoldLicence, checklistItems, failedCount, inspectionProblem, licenceRank, liveStatus, nextDueFor } from '../scaffoldLogic';
 import type {
   Action, ActionInput, PublicScaffoldView, TagPrint, FormTemplate, FormTemplateVersion, Investigation, Scaffold, ScaffoldDefect, ScaffoldInspection, ScaffoldInspectionInput, LicenceClass, Profile, ProjectMember, RecordApproval, RecordRow, Vehicle, WorkflowModule, WorkflowRule, WorkflowTrigger,
   AccessLevel, AppRole, ModuleKey, ModuleLevels, WorkerTicket, AppModule, AccessProfile, CustomEntity, CustomField,
-  AssetService, WellbeingCheckin, WellbeingResource, DirectoryEntry,
+  AssetService, WellbeingCheckin, WellbeingResource, DirectoryEntry, DevEnrolment, DevEnrolmentEvent,
 } from '../types';
 
 /**
@@ -14,7 +15,7 @@ import type {
  * policies so each role sees what it would see in production. It is NOT a
  * security boundary — production access control lives in Postgres RLS.
  */
-const DB_KEY = 'fieldops-demo-db-v14';
+const DB_KEY = 'fieldops-demo-db-v15';
 const SESSION_KEY = 'fieldops-demo-session';
 
 // A tiny signature image for the seeded inspections.
@@ -189,6 +190,50 @@ export function createDemoApi(): Api {
     const o = db.organizations.find((x) => x.id === orgId);
     if (!o) throw new Error('Company not found');
     if (['admin', 'hset'].includes(role) && o.type !== 'internal') throw new Error('Admin and HSET users must belong to your own company');
+  };
+  // ---- development rules (mirror dev_can_manage() / dev_can_see()) ---------
+  const dev = () => (db.dev ??= buildDevSeed());
+  const devCanManage = (pid: string) => !!me() && (lv('development') >= 4 || (lv('development') >= 3 && inMyTeam(pid)));
+  const devCanSee = (pid: string) => (pid === session?.userId && lv('development') >= 1) || devCanManage(pid);
+  const devRequire = (level: number) => {
+    const m = requireMe();
+    if (lv('development') < level) throw new Error("You don't have access to do that in Development");
+    return m;
+  };
+  const devCheckDue = (due: string | null) => {
+    if (due && due < today()) throw new Error("The due date can't be in the past");
+  };
+  const devLive = (pid: string, cid: string) => dev().enrolments.find((e) => e.profile_id === pid && e.course_id === cid && e.status !== 'withdrawn');
+  const devGet = (id: string) => {
+    const e = dev().enrolments.find((x) => x.id === id);
+    if (!e || !devCanSee(e.profile_id)) throw new Error('Enrolment not found');
+    return e;
+  };
+  const devEvent = (e: DevEnrolment, event: DevEnrolmentEvent['event'], from: string | null, to: string | null, comment?: string | null) =>
+    dev().events.push({ id: uuid(), enrolment_id: e.id, event, from_value: from, to_value: to, comment: comment?.trim() || null, actor_id: session?.userId ?? null, created_at: nowIso() });
+  const devInsert = (row: Partial<DevEnrolment> & Pick<DevEnrolment, 'profile_id' | 'course_id' | 'source'>) => {
+    const e: DevEnrolment = { id: uuid(), assigned_by: null, pathway_tier_id: null, pathway_assignment_id: null, due_date: null, note_from_assigner: null,
+      status: 'not_started', started_at: null, submitted_at: null, completed_at: null, certificate_url: null, certificate_file: null, evidence_note: null,
+      verified_by: null, verified_at: null, withdrawn_at: null, created_at: nowIso(), updated_at: nowIso(), ...row };
+    dev().enrolments.push(e);
+    devEvent(e, 'created', null, e.status, e.note_from_assigner);
+    return e;
+  };
+  /** Every change writes an event (mirrors dev_enrolment_after_write()). */
+  const devUpdate = (e: DevEnrolment, patch: Partial<DevEnrolment>, comment?: string | null) => {
+    const old = { ...e };
+    Object.assign(e, patch, { updated_at: nowIso() });
+    if (e.status !== old.status) {
+      const kind = e.status === 'withdrawn' ? 'withdrawn' : e.status === 'submitted' ? 'cert_submitted'
+        : old.status === 'submitted' && e.status === 'completed' ? 'verified' : old.status === 'submitted' && e.status === 'in_progress' ? 'rejected' : 'status_changed';
+      devEvent(e, kind, old.status, e.status, comment);
+    }
+    if (e.due_date !== old.due_date) devEvent(e, 'due_date_changed', old.due_date, e.due_date, comment);
+    audit('dev_enrolments', e.id, 'update', old, { ...e });
+  };
+  const devNotify = (uid: string | null, title: string, body: string, link: string) => {
+    if (!uid || uid === session?.userId) return;
+    db.notifications.unshift({ id: uuid(), user_id: uid, title, body, link, read_at: null, created_at: nowIso() });
   };
   const audit = (table: string, id: string, action: 'insert' | 'update', oldData: object | null, newData: object | null) => {
     let o = oldData as Record<string, unknown> | null;
@@ -1869,6 +1914,235 @@ export function createDemoApi(): Api {
         r.onerror = () => rej(new Error('Could not read the file'));
         r.readAsDataURL(file);
       });
+    },
+
+    // ---- development (mirrors *_people_development.sql) ------------------
+    async getDevCatalogue() {
+      if (lv('development') < 1) throw new Error("You don't have access to Development");
+      const d = dev();
+      return delay({ tiers: d.tiers, focusAreas: d.focusAreas, courses: [...d.courses].sort((a, b) => a.title.localeCompare(b.title)), pathway: d.pathway });
+    },
+    async listDevEnrolments() {
+      return delay(dev().enrolments.filter((e) => devCanSee(e.profile_id)));
+    },
+    async listDevEvents(ids) {
+      const d = dev();
+      return delay(d.events.filter((x) => ids.includes(x.enrolment_id) && devCanSee(d.enrolments.find((e) => e.id === x.enrolment_id)?.profile_id ?? ''))
+        .sort((a, b) => a.created_at.localeCompare(b.created_at)));
+    },
+    async listDevPathwayAssignments() {
+      return delay(dev().assignments.filter((a) => devCanSee(a.profile_id)));
+    },
+    async listDevTargets() {
+      return delay(Object.fromEntries(db.profiles.filter((p) => p.id === session?.userId || canSeePerson(p.id) || devCanManage(p.id))
+        .map((p) => [p.id, dev().targets[p.id] ?? null])));
+    },
+    async devEnrolSelf(courseId) {
+      const m = devRequire(2);
+      const d = dev();
+      if (!d.courses.some((c) => c.id === courseId && c.is_active)) throw new Error("That course isn't available");
+      const ex = devLive(m.id, courseId);
+      if (ex) return delay(ex.id);
+      const e = devInsert({ profile_id: m.id, course_id: courseId, source: 'self' });
+      commit();
+      return delay(e.id);
+    },
+    async devAssignCourses(profileIds, courseIds, due, note) {
+      const m = devRequire(3);
+      devCheckDue(due);
+      if (!profileIds.length || !courseIds.length) throw new Error('Pick at least one person and one course');
+      for (const pid of profileIds) {
+        if (!devCanManage(pid)) throw new Error('You can only assign courses to people in your reporting line');
+        if (!db.profiles.some((p) => p.id === pid && p.is_active)) throw new Error("That person's account is not active");
+      }
+      const d = dev();
+      if (courseIds.some((c) => !d.courses.some((x) => x.id === c && x.is_active))) throw new Error("One of those courses isn't available");
+      let created = 0; let skipped = 0;
+      for (const pid of profileIds) {
+        const titles: string[] = [];
+        for (const cid of courseIds) {
+          if (devLive(pid, cid)) { skipped += 1; continue; }
+          devInsert({ profile_id: pid, course_id: cid, source: inMyTeam(pid) ? 'manager' : 'admin', assigned_by: m.id, due_date: due, note_from_assigner: note?.trim() || null });
+          created += 1;
+          titles.push(d.courses.find((c) => c.id === cid)!.title);
+        }
+        if (titles.length) devNotify(pid, titles.length === 1 ? `Course assigned: ${titles[0]}` : `${titles.length} courses assigned to you`,
+          `${m.full_name} assigned ${titles.join(', ')}${due ? `. Due ${formatDate(due)}` : ''}.${note?.trim() ? ` Note: ${note.trim()}` : ''}`, '/development');
+      }
+      commit();
+      return delay({ created, skipped });
+    },
+    async devAssignPathway(profileIds, tierId, due, note) {
+      const m = devRequire(3);
+      devCheckDue(due);
+      const d = dev();
+      const tier = d.tiers.find((t) => t.id === tierId);
+      if (!tier) throw new Error('Pathway not found');
+      if (!profileIds.length) throw new Error('Pick at least one person');
+      for (const pid of profileIds) if (!devCanManage(pid)) throw new Error('You can only assign a pathway to people in your reporting line');
+      const core = d.pathway.filter((p) => p.tier_id === tierId && p.requirement === 'core' && !p.archived_at && d.courses.some((c) => c.id === p.course_id && c.is_active))
+        .sort((a, b) => a.sort_order - b.sort_order);
+      let created = 0; let skipped = 0;
+      for (const pid of profileIds) {
+        const a = { id: uuid(), profile_id: pid, tier_id: tierId, assigned_by: m.id, due_date: due, note: note?.trim() || null, courses_added: 0, created_at: nowIso() };
+        d.assignments.push(a);
+        for (const pc of core) {
+          if (devLive(pid, pc.course_id)) { skipped += 1; continue; }
+          devInsert({ profile_id: pid, course_id: pc.course_id, source: inMyTeam(pid) ? 'manager' : 'admin', assigned_by: m.id, pathway_tier_id: tierId,
+            pathway_assignment_id: a.id, due_date: due, note_from_assigner: a.note });
+          a.courses_added += 1;
+        }
+        created += a.courses_added;
+        if (pid !== m.id && !d.targets[pid]) d.targets[pid] = tierId;
+        if (a.courses_added) devNotify(pid, `Pathway assigned: ${tier.name}`,
+          `${m.full_name} assigned you the ${tier.name} pathway (${a.courses_added} ${a.courses_added === 1 ? 'course' : 'courses'})${due ? `. Due ${formatDate(due)}` : ''}.${a.note ? ` Note: ${a.note}` : ''}`, '/development');
+      }
+      commit();
+      return delay({ created, skipped });
+    },
+    async devStart(id) {
+      const m = devRequire(2);
+      const e = devGet(id);
+      if (e.profile_id !== m.id) throw new Error('Only the person doing the course can mark it as started');
+      if (e.status === 'not_started') { devUpdate(e, { status: 'in_progress', started_at: nowIso() }); commit(); }
+      await delay(null);
+    },
+    async devUploadCertificate(_enrolmentId, file) {
+      devRequire(2);
+      return new Promise<string>((res, rej) => {
+        const r = new FileReader();
+        r.onload = () => res(r.result as string);
+        r.onerror = () => rej(new Error('Could not read the file'));
+        r.readAsDataURL(file);
+      });
+    },
+    async devSubmit(id, evid) {
+      const m = devRequire(2);
+      const e = devGet(id);
+      if (e.profile_id !== m.id && lv('development') < 4) throw new Error('You can only submit your own completions');
+      if (!['not_started', 'in_progress'].includes(e.status)) throw new Error(`This course can't be submitted (it is ${e.status.replace('_', ' ')})`);
+      const url = evid.url?.trim() || null;
+      const file = evid.file?.trim() || null;
+      if (!url && !file) throw new Error('Add the certificate link or upload the certificate');
+      if (url && !/^https:\/\/\S+$/i.test(url)) throw new Error('The certificate link must start with https://');
+      devUpdate(e, { status: 'submitted', submitted_at: nowIso(), started_at: e.started_at ?? nowIso(), certificate_url: url, certificate_file: file,
+        evidence_note: evid.note?.trim() || null }, evid.note);
+      const title = dev().courses.find((c) => c.id === e.course_id)!.title;
+      const who = db.profiles.find((p) => p.id === e.profile_id)?.full_name ?? 'Someone';
+      const mgr = lineManagerOf(e.profile_id);
+      const recips = mgr ? [mgr] : db.profiles.filter((p) => p.is_active && p.id !== e.profile_id && levelFor(p, 'development') >= 4).map((p) => p.id);
+      recips.forEach((r) => devNotify(r, `${who} finished a course`, `${who} submitted evidence for ${title}. Check it and verify it.`, mgr ? '/development/team' : '/development/all'));
+      commit();
+      await delay(null);
+    },
+    async devVerify(id, approve, comment) {
+      const m = requireMe();
+      const e = devGet(id);
+      if (e.profile_id === m.id) throw new Error("You can't verify your own completion");
+      if (!devCanManage(e.profile_id)) throw new Error('You can only verify completions for people in your reporting line');
+      if (e.status !== 'submitted') throw new Error('Only submitted completions can be verified');
+      if (!approve && !comment?.trim()) throw new Error("Say why it wasn't accepted");
+      const title = dev().courses.find((c) => c.id === e.course_id)!.title;
+      if (approve) {
+        devUpdate(e, { status: 'completed', completed_at: nowIso(), verified_by: m.id, verified_at: nowIso() }, comment);
+        devNotify(e.profile_id, `Course completed: ${title}`, `${m.full_name} verified your completion of ${title}.${comment?.trim() ? ` ${comment.trim()}` : ''}`, '/development');
+      } else {
+        devUpdate(e, { status: 'in_progress', submitted_at: null }, comment);
+        devNotify(e.profile_id, `Completion not accepted: ${title}`, `${m.full_name} sent back ${title}: ${comment!.trim()}`, '/development');
+      }
+      commit();
+      await delay(null);
+    },
+    async devSetDueDate(id, due, comment) {
+      const m = requireMe();
+      const e = devGet(id);
+      if (!((e.profile_id === m.id && e.source === 'self' && lv('development') >= 2) || devCanManage(e.profile_id))) {
+        throw new Error('Only your manager can change the due date on a course they assigned');
+      }
+      if (['completed', 'withdrawn'].includes(e.status)) throw new Error('This course is already closed');
+      if (due !== e.due_date) devCheckDue(due);
+      devUpdate(e, { due_date: due }, comment);
+      const title = dev().courses.find((c) => c.id === e.course_id)!.title;
+      devNotify(e.profile_id, `New due date: ${title}`, `${m.full_name} changed the due date to ${due ? formatDate(due) : 'no due date'}.`, '/development');
+      commit();
+      await delay(null);
+    },
+    async devWithdraw(id, comment) {
+      const m = requireMe();
+      const e = devGet(id);
+      if (!((e.profile_id === m.id && e.source === 'self' && lv('development') >= 2) || devCanManage(e.profile_id))) {
+        throw new Error('Only your manager can withdraw a course they assigned');
+      }
+      if (['completed', 'withdrawn'].includes(e.status)) throw new Error('This course is already closed');
+      devUpdate(e, { status: 'withdrawn', withdrawn_at: nowIso() }, comment);
+      const title = dev().courses.find((c) => c.id === e.course_id)!.title;
+      devNotify(e.profile_id, `Course withdrawn: ${title}`, `${m.full_name} withdrew ${title}.${comment?.trim() ? ` ${comment.trim()}` : ''}`, '/development');
+      commit();
+      await delay(null);
+    },
+    async devSetTier(profileId, tierId) {
+      const m = requireMe();
+      if ((profileId === m.id && !isAdmin()) || !devCanManage(profileId)) {
+        throw new Error("Only an Administrator or the person's manager can set their leadership pathway");
+      }
+      const d = dev();
+      audit('profiles', profileId, 'update', { leadership_tier_id: d.targets[profileId] ?? null }, { leadership_tier_id: tierId });
+      d.targets[profileId] = tierId;
+      commit();
+      await delay(null);
+    },
+    async saveDevCourse(c) {
+      requireMe();
+      if (lv('development') < 4) throw new Error('Only Admin/HR can change the catalogue');
+      const d = dev();
+      if (c.external_url !== undefined && !/^https:\/\/\S+$/i.test(c.external_url.trim())) throw new Error('The course link must start with https://');
+      if (c.title !== undefined && !c.title.trim()) throw new Error('Add the course title');
+      const dupe = c.external_url && d.courses.find((x) => x.external_url === c.external_url!.trim() && x.id !== c.id);
+      if (dupe) throw new Error(`That link is already used by "${dupe.title}"`);
+      const ex = c.id ? d.courses.find((x) => x.id === c.id) : undefined;
+      if (ex) {
+        const next = { ...ex, ...c, title: (c.title ?? ex.title).trim(), external_url: (c.external_url ?? ex.external_url).trim(), updated_at: nowIso() };
+        audit('dev_courses', ex.id, 'update', { ...ex }, next);
+        Object.assign(ex, next);
+        commit();
+        return delay(ex);
+      }
+      if (!c.title?.trim() || !c.external_url?.trim()) throw new Error('Add the course title and link');
+      const row = { id: uuid(), title: c.title.trim(), provider: c.provider?.trim() || 'Alison', external_url: c.external_url.trim(), focus_area_id: c.focus_area_id ?? null,
+        level: c.level ?? null, est_hours_min: c.est_hours_min ?? null, est_hours_max: c.est_hours_max ?? null, is_diploma: !!c.is_diploma,
+        description: c.description ?? null, is_active: c.is_active ?? true, created_at: nowIso(), updated_at: nowIso() };
+      d.courses.push(row);
+      audit('dev_courses', row.id, 'insert', null, row);
+      commit();
+      return delay(row);
+    },
+    async saveDevFocusArea(name) {
+      requireMe();
+      if (lv('development') < 4) throw new Error('Only Admin/HR can change the catalogue');
+      const d = dev();
+      if (d.focusAreas.some((f) => f.name.toLowerCase() === name.trim().toLowerCase())) throw new Error('That focus area already exists');
+      const row = { id: uuid(), name: name.trim(), sort_order: 1000 };
+      d.focusAreas.push(row);
+      commit();
+      return delay(row);
+    },
+    async saveDevPathwayCourse(pc) {
+      requireMe();
+      if (lv('development') < 4) throw new Error('Only Admin/HR can change the catalogue');
+      const d = dev();
+      const ex = d.pathway.find((x) => x.tier_id === pc.tier_id && x.course_id === pc.course_id);
+      if (ex) {
+        const next = { ...ex, ...pc, id: ex.id };
+        audit('dev_pathway_courses', ex.id, 'update', { ...ex }, next);
+        Object.assign(ex, next);
+        commit();
+        return delay(ex);
+      }
+      const row = { id: uuid(), tier_id: pc.tier_id, course_id: pc.course_id, requirement: pc.requirement ?? 'elective', sort_order: pc.sort_order ?? 1000, archived_at: pc.archived_at ?? null };
+      d.pathway.push(row);
+      audit('dev_pathway_courses', row.id, 'insert', null, row);
+      commit();
+      return delay(row);
     },
 
     // ---- notifications ---------------------------------------------------

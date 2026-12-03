@@ -20,7 +20,7 @@ export type WorkflowTrigger =
 
 // ---- Customisation ----------------------------------------------------------
 /** Every switchable module (workflow modules plus menu-only ones). */
-export type ModuleKey = WorkflowModule | 'people' | 'projects' | 'approvals' | 'wellbeing';
+export type ModuleKey = WorkflowModule | 'people' | 'projects' | 'approvals' | 'wellbeing' | 'development';
 /** 0 no access · 1 view · 2 contribute · 3 manage (own projects) · 4 full (all projects) */
 export type AccessLevel = 0 | 1 | 2 | 3 | 4;
 export type ModuleLevels = Partial<Record<ModuleKey, AccessLevel>>;
@@ -829,4 +829,100 @@ export interface TeamWellbeingSummary {
   checked_in_today: number | null;
   checked_in_7_days: number | null;
   not_fit_7_days: number | null;
+}
+
+// ---- People › Development (leadership pathways; courses are links to an outside provider) ----
+export type DevStatus = 'not_started' | 'in_progress' | 'submitted' | 'completed' | 'withdrawn';
+export type DevSource = 'self' | 'manager' | 'admin';
+export type DevRequirement = 'core' | 'elective';
+export type DevLevel = 'introductory' | 'intermediate' | 'advanced';
+
+export interface DevTier {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  sort_order: number;
+}
+export interface DevFocusArea {
+  id: string;
+  name: string;
+  sort_order: number;
+}
+export interface DevCourse {
+  id: string;
+  title: string;
+  provider: string;
+  external_url: string;
+  focus_area_id: string | null;
+  level: DevLevel | null;
+  est_hours_min: number | null;
+  est_hours_max: number | null;
+  is_diploma: boolean;
+  description: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+export interface DevPathwayCourse {
+  id: string;
+  tier_id: string;
+  course_id: string;
+  requirement: DevRequirement;
+  sort_order: number;
+  archived_at: string | null;
+}
+export interface DevCatalogue {
+  tiers: DevTier[];
+  focusAreas: DevFocusArea[];
+  courses: DevCourse[];
+  pathway: DevPathwayCourse[];
+}
+export interface DevEnrolment {
+  id: string;
+  profile_id: string;
+  course_id: string;
+  source: DevSource;
+  assigned_by: string | null;
+  pathway_tier_id: string | null;
+  pathway_assignment_id: string | null;
+  due_date: string | null;
+  note_from_assigner: string | null;
+  status: DevStatus;
+  started_at: string | null;
+  submitted_at: string | null;
+  completed_at: string | null;
+  certificate_url: string | null;
+  certificate_file: string | null;
+  evidence_note: string | null;
+  verified_by: string | null;
+  verified_at: string | null;
+  withdrawn_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+export type DevEventKind = 'created' | 'status_changed' | 'due_date_changed' | 'cert_submitted' | 'verified' | 'rejected' | 'withdrawn';
+export interface DevEnrolmentEvent {
+  id: string;
+  enrolment_id: string;
+  event: DevEventKind;
+  from_value: string | null;
+  to_value: string | null;
+  comment: string | null;
+  actor_id: string | null;
+  created_at: string;
+}
+export interface DevPathwayAssignment {
+  id: string;
+  profile_id: string;
+  tier_id: string;
+  assigned_by: string | null;
+  due_date: string | null;
+  note: string | null;
+  courses_added: number;
+  created_at: string;
+}
+export interface DevAssignResult {
+  created: number;
+  skipped: number;
 }
