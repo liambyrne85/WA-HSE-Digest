@@ -1,5 +1,5 @@
 import { clsx } from 'clsx';
-import { Bell, ChevronRight, CloudOff, CloudUpload, LogOut, Menu, Plus, RefreshCw, Trash2, X } from 'lucide-react';
+import { Bell, ChevronDown, ChevronRight, CloudOff, CloudUpload, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
@@ -10,7 +10,7 @@ import { ROLE_COLOR, ROLE_LABEL, formatDate } from '../../lib/labels';
 import type { Notification } from '../../lib/types';
 import { Avatar, Badge } from '../ui';
 import { AppLockup } from './BrandMark';
-import { navFor, SECTION_LABEL, type NavItem } from './nav';
+import { groupedNav, navFor, type NavEntry, type NavGroup } from './nav';
 import { quickActionsFor, tileClass } from './quickActions';
 import { useTheme } from '../../contexts/ThemeContext';
 
@@ -22,36 +22,94 @@ function Brand({ dark = true }: { dark?: boolean }) {
   );
 }
 
-function NavList({ items, onNavigate }: { items: (NavItem & { label: string })[]; onNavigate?: () => void }) {
-  const sections = (['main', 'modules', 'admin', 'account'] as const)
-    .map((s) => ({ s, items: items.filter((i) => i.section === s) }))
-    .filter((x) => x.items.length);
+const NAV_OPEN_KEY = 'grit-nav-open';
+const RAIL_KEY = 'grit-nav-rail';
+const readJson = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem(k); return v ? (JSON.parse(v) as T) : d; } catch { return d; } };
+const writeJson = (k: string, v: unknown) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window */ } };
+
+const linkCls = (isActive: boolean, rail?: boolean) => clsx(
+  'group flex min-h-[44px] items-center gap-3 text-[15px] font-semibold transition-colors',
+  rail ? 'justify-center px-0' : 'px-3',
+  isActive ? 'bg-steel-800 text-white shadow-[inset_3px_0_0_rgb(var(--hivis-500))]' : 'text-steel-300 hover:bg-steel-800 hover:text-white',
+);
+
+/** Grouped, collapsible menu. In rail mode (desktop, collapsed) only icons show; a group icon opens the full menu at that group. */
+function NavList({ items, onNavigate, rail, onExpand }: { items: NavEntry[]; onNavigate?: () => void; rail?: boolean; onExpand?: (g: NavGroup) => void }) {
+  const location = useLocation();
+  const groups = groupedNav(items);
+  const isIn = (g: { items: NavEntry[] }) => g.items.some((i) => (i.to === '/' ? location.pathname === '/' : location.pathname === i.to || location.pathname.startsWith(`${i.to}/`)));
+  const [open, setOpen] = useState<Record<string, boolean>>(() => readJson(NAV_OPEN_KEY, {}));
+  useEffect(() => {
+    // the group holding the current page stays open
+    const g = groups.find((x) => x.label && x.items.length > 1 && isIn(x));
+    if (g && !open[g.group]) setOpen((o) => ({ ...o, [g.group]: true }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.pathname]);
+  const toggle = (g: string) => setOpen((o) => { const n = { ...o, [g]: !o[g] }; writeJson(NAV_OPEN_KEY, n); return n; });
+
+  const link = (n: NavEntry, nested?: boolean) => (
+    <li key={n.to}>
+      <NavLink to={n.to} end={n.to === '/' || n.to === '/people'} onClick={onNavigate} title={rail ? n.label : undefined} aria-label={rail ? n.label : undefined}
+        className={({ isActive }) => clsx(linkCls(isActive, rail), nested && !rail && 'pl-11 text-[14px]')}>
+        {(!nested || rail) && <n.icon className="h-5 w-5 shrink-0" />}
+        {!rail && <span className="flex-1 truncate">{n.label}</span>}
+      </NavLink>
+    </li>
+  );
+
   return (
-    <nav className="space-y-5">
-      {sections.map(({ s, items }) => (
-        <div key={s}>
-          {SECTION_LABEL[s] && <p className="mb-1.5 px-3 text-[11px] font-bold uppercase tracking-widest text-steel-400">{SECTION_LABEL[s]}</p>}
-          <ul className="space-y-0.5">
-            {items.map((n) => (
-              <li key={n.to}>
-                <NavLink
-                  to={n.to}
-                  end={n.to === '/'}
-                  onClick={onNavigate}
-                  className={({ isActive }) => clsx(
-                    'group flex min-h-[44px] items-center gap-3 rounded-lg px-3 text-[15px] font-semibold transition-colors',
-                    isActive ? 'bg-steel-800 text-white shadow-[inset_3px_0_0_rgb(var(--hivis-500))]' : 'text-steel-300 hover:bg-steel-800 hover:text-white',
-                  )}
-                >
-                  <n.icon className="h-5 w-5 shrink-0" />
-                  <span className="flex-1 truncate">{n.label}</span>
-                </NavLink>
+    <nav className="space-y-1" aria-label="Main menu">
+      {groups.map((g) => {
+        // Single items and the un-named groups sit flat in the menu.
+        if (!g.label || g.items.length === 1) {
+          return <ul key={g.group} className={clsx('space-y-0.5', g.group === 'account' && 'mt-4 border-t border-steel-800 pt-4')}>{g.items.map((n) => link(n))}</ul>;
+        }
+        const here = isIn(g);
+        if (rail) {
+          return (
+            <ul key={g.group}>
+              <li>
+                <button type="button" title={g.label} aria-label={g.label} onClick={() => onExpand?.(g.group)} className={linkCls(here, true) + ' w-full'}>
+                  <g.icon className="h-5 w-5" />
+                </button>
               </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+            </ul>
+          );
+        }
+        const isOpen = !!open[g.group];
+        return (
+          <div key={g.group}>
+            <button type="button" onClick={() => toggle(g.group)} aria-expanded={isOpen}
+              className={clsx('flex min-h-[44px] w-full items-center gap-3 px-3 text-left text-[15px] font-semibold transition-colors hover:bg-steel-800 hover:text-white',
+                here ? 'text-white' : 'text-steel-300')}>
+              <g.icon className="h-5 w-5 shrink-0" />
+              <span className="flex-1 truncate">{g.label}</span>
+              <ChevronDown className={clsx('h-4 w-4 transition-transform', isOpen ? 'rotate-0' : '-rotate-90')} />
+            </button>
+            {isOpen && <ul className="mb-1 space-y-0.5">{g.items.map((n) => link(n, true))}</ul>}
+          </div>
+        );
+      })}
     </nav>
+  );
+}
+
+/** Demo only: jump between the sample people to see the app as each role. */
+function RoleSwitcher({ dark }: { dark?: boolean }) {
+  const { profile } = useAuth();
+  const [busy, setBusy] = useState(false);
+  if (api.mode !== 'demo' || !api.demoAccounts || !api.demoSignIn) return null;
+  const accounts = api.demoAccounts().filter((a) => a.id !== 'u-pending');
+  return (
+    <label className={clsx('flex items-center gap-2 text-xs font-bold uppercase tracking-wider', dark ? 'text-steel-400' : 'text-steel-500')}>
+      <span className="hidden xl:inline">View as</span>
+      <select aria-label="Demo: view the app as" disabled={busy} value={profile?.id ?? ''}
+        onChange={async (e) => { setBusy(true); try { await api.demoSignIn!(e.target.value); } finally { setBusy(false); } }}
+        className={clsx('h-11 max-w-[15rem] border-2 px-2 text-sm font-semibold normal-case tracking-normal',
+          dark ? 'border-steel-700 bg-steel-800 text-white' : 'border-steel-200 bg-white text-steel-900')}>
+        {accounts.map((a) => <option key={a.id} value={a.id}>{a.label} · {ROLE_LABEL[a.role]}{a.description.includes('HSE') ? ' (HSE)' : ''}</option>)}
+      </select>
+    </label>
   );
 }
 
@@ -227,7 +285,8 @@ function MobileMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
             <X className="h-6 w-6" />
           </button>
         </div>
-        <div className="mb-5 rounded-xl bg-steel-800 p-3"><UserChip /></div>
+        <div className="mb-3 rounded-xl bg-steel-800 p-3"><UserChip /></div>
+        {api.mode === 'demo' && <div className="mb-4"><RoleSwitcher dark /></div>}
         <div className="flex-1 overflow-y-auto"><NavList items={navFor(role, auth)} onNavigate={onClose} /></div>
         <button onClick={() => { onClose(); void signOut(); }} className="mt-4 flex min-h-[48px] items-center gap-3 rounded-lg px-3 font-semibold text-steel-300 hover:bg-steel-800 hover:text-white">
           <LogOut className="h-5 w-5" /> Sign out
@@ -243,7 +302,8 @@ function BottomNav({ onQuick, onMenu }: { onQuick: () => void; onMenu: () => voi
   const cls = ({ isActive }: { isActive: boolean }) => clsx(item, isActive ? 'text-steel-900 shadow-[inset_0_-3px_0_rgb(var(--hivis-500))]' : 'text-steel-500');
   const navItems = navFor(auth.role!, auth);
   // Two shortcuts either side of the + button: the first modules in the person's menu.
-  const shortcuts = navItems.filter((n) => n.module && n.to !== '/approvals').slice(0, 2);
+  const prefer = ['/safety', '/actions', '/plant', '/prestart', '/scaffolds'];
+  const shortcuts = prefer.map((to) => navItems.find((n) => n.to === to)).filter((n): n is NavEntry => !!n).slice(0, 2);
   const [S1, S2] = shortcuts;
   const HomeIcon = navItems.find((n) => n.to === '/')!.icon;
   const short = (label: string) => (label.length > 11 ? label.split(/[\s&]+/)[0]! : label);
@@ -270,26 +330,38 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { role, signOut, profile } = auth;
   const [quick, setQuick] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [rail, setRail] = useState<boolean>(() => readJson(RAIL_KEY, false));
   const location = useLocation();
   useEffect(() => { window.scrollTo(0, 0); }, [location.pathname]);
   if (!role) return null;
+  const setRailMode = (v: boolean) => { setRail(v); writeJson(RAIL_KEY, v); };
+  const expandTo = (g: NavGroup) => {
+    writeJson(NAV_OPEN_KEY, { ...readJson<Record<string, boolean>>(NAV_OPEN_KEY, {}), [g]: true });
+    setRailMode(false);
+  };
 
   return (
-    <div className="min-h-screen lg:pl-72">
+    <div className={clsx('min-h-screen', rail ? 'lg:pl-[72px]' : 'lg:pl-72')}>
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 flex-col bg-steel-900 px-4 py-5 lg:flex">
-        <div className="mb-7 px-2"><Brand /></div>
-        <div className="flex-1 overflow-y-auto pr-1"><NavList items={navFor(role, auth)} /></div>
-        <div className="mt-4 rounded-xl bg-steel-800 p-3">
-          <div className="flex items-center justify-between gap-2">
-            <UserChip />
+      <aside className={clsx('fixed inset-y-0 left-0 z-30 hidden flex-col bg-steel-900 py-5 lg:flex', rail ? 'w-[72px] px-2' : 'w-72 px-4')}>
+        <div className={clsx('mb-6 flex items-center', rail ? 'justify-center' : 'justify-between px-2')}>
+          {!rail && <Brand />}
+          <button type="button" onClick={() => setRailMode(!rail)} aria-label={rail ? 'Expand menu' : 'Collapse menu'} title={rail ? 'Expand menu' : 'Collapse menu'}
+            className="flex h-11 w-11 items-center justify-center text-steel-400 hover:bg-steel-800 hover:text-white">
+            {rail ? <PanelLeftOpen className="h-5 w-5" /> : <PanelLeftClose className="h-5 w-5" />}
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto overflow-x-hidden pr-0.5"><NavList key={rail ? 'rail' : 'full'} items={navFor(role, auth)} rail={rail} onExpand={expandTo} /></div>
+        <div className={clsx('mt-4 bg-steel-800', rail ? 'p-1.5' : 'p-3')}>
+          <div className={clsx('flex items-center gap-2', rail ? 'flex-col' : 'justify-between')}>
+            <UserChip compact={rail} />
             <button onClick={() => void signOut()} aria-label="Sign out" title="Sign out"
-              className="flex h-10 w-10 items-center justify-center rounded-lg text-steel-400 hover:bg-steel-700 hover:text-white">
+              className="flex h-11 w-11 items-center justify-center text-steel-400 hover:bg-steel-700 hover:text-white">
               <LogOut className="h-5 w-5" />
             </button>
           </div>
         </div>
-        {api.mode === 'demo' && (
+        {api.mode === 'demo' && !rail && (
           <p className="mt-3 px-2 text-center text-[11px] font-semibold uppercase tracking-wider text-amber-400">Demo mode · local data</p>
         )}
       </aside>
@@ -297,13 +369,14 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Top bar */}
       <header className="sticky top-0 z-20 flex h-16 items-center justify-between gap-3 border-b border-steel-200 bg-white/95 px-4 backdrop-blur lg:px-8">
         <div className="lg:hidden"><Brand dark={false} /></div>
-        <div className="hidden items-center gap-2 text-sm text-steel-500 lg:flex">
-          <span className="font-semibold text-steel-700">{profile?.full_name}</span>
-          <ChevronRight className="h-4 w-4" />
+        <div className="hidden min-w-0 items-center gap-2 text-sm text-steel-500 lg:flex">
+          <span className="truncate font-semibold text-steel-700">{profile?.full_name}</span>
+          <ChevronRight className="h-4 w-4 shrink-0" />
           <Badge color={ROLE_COLOR[role]}>{ROLE_LABEL[role]}</Badge>
-          {api.mode === 'demo' && <Badge color="amber">Demo data</Badge>}
+          {auth.isHset && <Badge color="slate">Full Safety access</Badge>}
         </div>
         <div className="flex items-center gap-1">
+          <div className="hidden md:block"><RoleSwitcher /></div>
           <SyncChip />
           <NotificationBell />
           <Link to="/profile" className="lg:hidden" aria-label="My profile"><Avatar name={profile?.full_name ?? ''} size="sm" /></Link>

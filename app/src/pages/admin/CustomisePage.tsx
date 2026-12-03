@@ -1,7 +1,7 @@
 import { clsx } from 'clsx';
 import { Archive, ArrowDown, ArrowUp, Copy, Eye, EyeOff, Lock, Pencil, Plus, Power, RotateCcw, Save, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   Badge, Button, Card, Checkbox, EmptyState, ErrorBanner, Field, Input, Modal, PageHeader, Select, Spinner, Tabs, Textarea, Toggle,
 } from '../../components/ui';
@@ -25,7 +25,8 @@ const move = <T,>(a: T[], i: number, d: number) => { const b = [...a]; const [x]
 /** Admin: switch modules on and off, rename and reorder them, set Home tiles, access profiles,
  *  custom fields and the names of built-in statuses. Everything is recorded in the change history. */
 export default function CustomisePage() {
-  const [tab, setTab] = useState<Tab>('modules');
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<Tab>(() => { const t = params.get('tab'); return (['modules', 'access', 'fields', 'statuses'].includes(t ?? '') ? t : 'modules') as Tab; });
   return (
     <div className="mx-auto max-w-5xl">
       <PageHeader eyebrow="Settings" title="Customise App"

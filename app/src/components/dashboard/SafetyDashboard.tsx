@@ -211,7 +211,7 @@ export function SafetyDashboard() {
                   <div className="divide-y divide-steel-100">
                     <Group title="Not done (Mon–Fri, up to today)" count={t.pre.missed.length}>
                       {t.pre.missed.map((m) => (
-                        <Row key={`${m.vehicle.id}${m.date}`} to={`/vehicles?focus=${m.vehicle.id}`} title={m.vehicle.fleet_number}
+                        <Row key={`${m.vehicle.id}${m.date}`} to={`/plant/${m.vehicle.id}`} title={m.vehicle.fleet_number}
                           meta={[formatDate(m.date), m.vehicle.vehicle_type, projName(m.vehicle.project_id)]} badge={<Badge color="red">Not done</Badge>} />
                       ))}
                     </Group>
@@ -224,7 +224,7 @@ export function SafetyDashboard() {
                     </Group>
                     <Group title="Vehicles out of service" count={t.pre.outOfService.length}>
                       {t.pre.outOfService.map((v) => (
-                        <Row key={v.id} to={`/vehicles?focus=${v.id}`} title={`${v.fleet_number}${v.rego ? ` (${v.rego})` : ''}`}
+                        <Row key={v.id} to={`/plant/${v.id}`} title={`${v.fleet_number}${v.rego ? ` (${v.rego})` : ''}`}
                           meta={[v.out_of_service_reason, `since ${formatDate(v.out_of_service_at)}`, projName(v.project_id)]} badge={<Badge color="red">Out of service</Badge>} />
                       ))}
                     </Group>

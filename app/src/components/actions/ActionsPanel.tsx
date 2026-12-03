@@ -9,7 +9,8 @@ import { api } from '../../lib/api';
 import { addDays, daysUntil, formatDate, perthToday, builtInStatus } from '../../lib/labels';
 import type { Action, ActionPriority, DirectoryEntry } from '../../lib/types';
 import { errMsg, useAsync } from '../../lib/useAsync';
-import { Badge, Button, Card, Field, Input, Modal, Select, Textarea } from '../ui';
+import { Badge, Button, Card, Combobox, Field, Input, Modal, Textarea } from '../ui';
+import { assetOptions, loadMasterData, projectOptions } from '../../lib/masterData';
 
 export const PRIORITY: Record<ActionPriority, { label: string; color: 'red' | 'amber' | 'slate'; on: string }> = {
   high: { label: 'High', color: 'red', on: 'border-red-600 bg-red-600 text-white' },
@@ -75,10 +76,20 @@ export function ActionsPanel({ submissionId, investigationId, projectId, canRais
   );
 }
 
-export function RaiseActionModal({ submissionId, investigationId, projectId, onClose, onSaved }: {
-  submissionId?: string; investigationId?: string; projectId: string | null; onClose: () => void; onSaved: (a: Action) => void;
+/**
+ * Raise an action. From a record or investigation it inherits the project;
+ * raised on its own (Home, Actions, a plant item or scaffold) it can name a project and a plant item.
+ */
+export function RaiseActionModal({ submissionId, investigationId, projectId: fixedProject, vehicleId, scaffoldId, onClose, onSaved }: {
+  submissionId?: string; investigationId?: string; projectId: string | null; vehicleId?: string; scaffoldId?: string;
+  onClose: () => void; onSaved: (a: Action) => void;
 }) {
   const { profile } = useAuth();
+  const standalone = !submissionId && !investigationId;
+  const [projectPick, setProjectPick] = useState<string | null>(fixedProject);
+  const [assetPick, setAssetPick] = useState<string | null>(vehicleId ?? null);
+  const projectId = standalone ? projectPick : fixedProject;
+  const { data: md } = useAsync(() => (standalone ? loadMasterData() : Promise.resolve(null)), [standalone]);
   const toast = useToast();
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -94,7 +105,8 @@ export function RaiseActionModal({ submissionId, investigationId, projectId, onC
     if (!assignee) { toast('Choose who the action is assigned to', 'error'); return; }
     setBusy(true);
     try {
-      const a = await api.raiseAction({ submission_id: submissionId ?? null, investigation_id: investigationId ?? null, title: title.trim(),
+      const a = await api.raiseAction({ submission_id: submissionId ?? null, investigation_id: investigationId ?? null,
+        ...(standalone ? { project_id: projectId, vehicle_id: scaffoldId ? null : assetPick, scaffold_id: scaffoldId ?? null } : {}), title: title.trim(),
         description: description.trim() || null, assignee_id: assignee, due_date: due, priority });
       toast(`${a.reference} raised and assigned`);
       onSaved(a);
@@ -106,12 +118,24 @@ export function RaiseActionModal({ submissionId, investigationId, projectId, onC
       <div className="space-y-4">
         <Field label="Action" required><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Fit kick plates to lift 4, bays 3–5" autoFocus /></Field>
         <Field label="Details"><Textarea className="min-h-[72px]" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What needs doing and what good looks like" /></Field>
+        {standalone && !scaffoldId && md && (
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Project">
+              <Combobox aria-label="Project" clearable placeholder="No project" value={projectPick} onChange={setProjectPick} options={projectOptions(md)} />
+            </Field>
+            <Field label="Plant or equipment">
+              <Combobox aria-label="Plant or equipment" clearable placeholder="None" value={assetPick}
+                onChange={(v) => { setAssetPick(v); const pj = md.assets.find((x) => x.id === v)?.project_id; if (pj && !projectPick) setProjectPick(pj); }}
+                options={assetOptions(md)} />
+            </Field>
+          </div>
+        )}
         <Field label="Assigned to" required hint="They're notified in the app and by email, and must close it out with a comment and evidence.">
-          <Select value={assignee} onChange={(e) => setAssignee(e.target.value)}>
-            <option value="">Choose a person…</option>
-            {profile && <option value={profile.id}>Me ({profile.full_name})</option>}
-            {sorted.filter((p) => p.id !== profile?.id).map((p) => <option key={p.id} value={p.id}>{p.full_name}</option>)}
-          </Select>
+          <Combobox aria-label="Assigned to" placeholder="Choose a person" value={assignee || null} onChange={(v) => setAssignee(v ?? '')}
+            options={[
+              ...(profile ? [{ value: profile.id, label: `Me (${profile.full_name})`, group: 'You' }] : []),
+              ...sorted.filter((p) => p.id !== profile?.id).map((p) => ({ value: p.id, label: p.full_name, group: 'People you can assign' })),
+            ]} />
         </Field>
         <Field label="Close out by" required>
           <div className="flex flex-wrap items-center gap-2">

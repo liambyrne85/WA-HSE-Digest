@@ -331,3 +331,4 @@ export function StatCard({ label, value, icon, tone = 'slate', hint, placeholder
     </div>
   );
 }
+export { Combobox, type ComboOption } from './Combobox';

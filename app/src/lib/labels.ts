@@ -245,7 +245,7 @@ export const MODULE_ROUTE: Partial<Record<WorkflowModule, string>> = {
   field_leadership: '/leadership',
   investigation: '/investigations',
   action: '/actions',
-  vehicle: '/vehicles',
+  vehicle: '/plant',
   scaffold: '/scaffolds',
   training: '/training',
 };

@@ -136,7 +136,7 @@ export default function RecordDetailPage() {
               {r.record_date && <div><dt className="text-xs font-bold uppercase text-steel-500">{r.module === 'safety_event' ? 'Date of event' : 'Date'}</dt><dd className="font-semibold">{formatDate(r.record_date)}</dd></div>}
               {r.vehicle_id && (
                 <div><dt className="text-xs font-bold uppercase text-steel-500">Vehicle / plant</dt><dd className="font-semibold">
-                  <Link to={`/vehicles?focus=${r.vehicle_id}`} className="inline-flex items-center gap-1.5 text-brand-700 hover:underline"><Truck className="h-4 w-4" />{data.vehicle?.fleet_number ?? 'Vehicle'}{data.vehicle?.rego ? ` (${data.vehicle.rego})` : ''}</Link>
+                  <Link to={`/plant/${r.vehicle_id}`} className="inline-flex items-center gap-1.5 text-brand-700 hover:underline"><Truck className="h-4 w-4" />{data.vehicle?.fleet_number ?? 'Vehicle'}{data.vehicle?.rego ? ` (${data.vehicle.rego})` : ''}</Link>
                   {data.vehicle?.status === 'out_of_service' && <Badge color="red" className="ml-2">Out of service</Badge>}
                 </dd></div>
               )}

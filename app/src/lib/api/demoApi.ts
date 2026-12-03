@@ -270,7 +270,7 @@ export function createDemoApi(): Api {
     switch (module) {
       case 'investigation': return { ...rec, link: `/investigations/${r.id}`, title: r.reference, _assignee: r.lead_id, _creator: r.created_by };
       case 'action': return { ...rec, link: `/actions/${r.id}`, _assignee: r.assignee_id, _creator: r.raised_by };
-      case 'vehicle': return { ...rec, link: '/vehicles', reference: r.fleet_number, title: [r.fleet_number, r.rego].filter(Boolean).join(' '), _assignee: r.operator_id, _creator: r.created_by };
+      case 'vehicle': return { ...rec, link: `/plant/${r.id}`, reference: r.fleet_number, title: [r.fleet_number, r.rego].filter(Boolean).join(' '), _assignee: r.operator_id, _creator: r.created_by };
       case 'scaffold': return { ...rec, link: `/scaffolds/${r.id}`, reference: r.scaffold_number, title: r.location, due_date: r.next_inspection_due, _creator: r.created_by };
       case 'training': return { ...rec, link: `/people/${r.profile_id}`, reference: r.ticket_type, title: r.ticket_type, due_date: r.expires_on,
         person_name: db.profiles.find((p) => p.id === r.profile_id)?.full_name, _assignee: r.profile_id, _creator: r.profile_id };

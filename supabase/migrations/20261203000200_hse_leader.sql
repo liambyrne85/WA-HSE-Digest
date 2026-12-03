@@ -47,3 +47,8 @@ update public.form_submissions s
  where v.id = s.template_version_id and v.schema->'settings'->>'kind' is not null
    and not s.summary ? 'form_kind';
 alter table public.form_submissions enable trigger user;
+
+-- Plant items open their own page now.
+select pg_temp.patch_fn('public.workflow_record(public.workflow_module, jsonb)'::regprocedure,
+  $p$jsonb_build_object('link', '/vehicles', 'reference', p_row->'fleet_number',$p$,
+  $p$jsonb_build_object('link', '/plant/' || rid, 'reference', p_row->'fleet_number',$p$);

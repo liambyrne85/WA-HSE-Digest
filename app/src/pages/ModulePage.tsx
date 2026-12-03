@@ -6,22 +6,22 @@ import { Badge, Button, EmptyState, ErrorBanner, Input, Modal, PageHeader, Selec
 import { useAuth } from '../contexts/AuthContext';
 import { api } from '../lib/api';
 import { TEMPLATE_CATEGORY, formatDate } from '../lib/labels';
-import type { FormTemplate, PipelineStatus, RecordRow, WorkflowModule } from '../lib/types';
+import type { FormKind, FormTemplate, PipelineStatus, RecordRow, WorkflowModule } from '../lib/types';
 import { useAsync } from '../lib/useAsync';
 
 const COPY: Partial<Record<WorkflowModule, string>> = {
-  safety_event: 'Report incidents, near misses and hazards. High-severity events are escalated automatically.',
-  daily_field_report: 'Shift reports: crew, hours, plant, progress and issues. Submitted reports go to a Leader for approval.',
-  timesheet: 'Hours worked by each person, approved by a Leader before payroll.',
-  plant_prestart: 'Operators check plant before use. A failed critical item reports a defect and alerts Leaders.',
+  safety_event: 'Report incidents and near misses. High-severity events are escalated automatically.',
+  daily_field_report: 'Shift logs: crew, tasks, plant, progress and delays. Submitted logs go to your line manager for approval.',
+  timesheet: 'Hours worked by each person, approved by their line manager before payroll.',
+  plant_prestart: 'Check plant, vehicles, ladders and electrical equipment before use. A failed critical item takes the item out of service and alerts the plant team.',
   risk_assessment: 'Take 5 / step-back assessments before starting a task.',
-  audit: 'Site inspections scored against your checklists.',
-  field_leadership: 'Toolbox talks, safety walks, critical control checks and other field leadership. Counts towards your target on the dashboard.',
+  audit: 'Site and workplace inspections scored against your checklists.',
+  field_leadership: 'Safety walks, toolbox talks and critical control verifications (CCVs). Counts towards your target on Home.',
 };
 
 export const NOUN: Partial<Record<WorkflowModule, string>> = {
-  safety_event: 'safety event', daily_field_report: 'daily field report', timesheet: 'timesheet',
-  plant_prestart: 'pre-start', risk_assessment: 'risk assessment', audit: 'audit', field_leadership: 'field leadership activity',
+  safety_event: 'incident', daily_field_report: 'daily work log', timesheet: 'timesheet',
+  plant_prestart: 'pre-start', risk_assessment: 'risk assessment', audit: 'inspection', field_leadership: 'field leadership activity',
 };
 
 export function StatusBadge({ status, statuses }: { status: string; statuses?: PipelineStatus[] }) {
@@ -45,7 +45,17 @@ export function RecordChips({ r }: { r: RecordRow }) {
 
 type Filter = 'open' | 'all' | 'draft' | string;
 
-export default function ModulePage({ module }: { module: WorkflowModule }) {
+const GROUP_EYEBROW: Partial<Record<WorkflowModule, string>> = {
+  safety_event: 'Safety', audit: 'Safety', field_leadership: 'Safety', risk_assessment: 'Safety',
+  plant_prestart: 'Plant & Equipment', daily_field_report: 'Work Execution', timesheet: 'Work Execution',
+};
+
+/** A sub-register of a module: only forms (and their records) of one kind, e.g. Hazards inside Incidents. */
+export interface KindView { only?: FormKind; not?: FormKind; title: string; noun: string; copy?: string }
+
+const matchesKind = (k: unknown, v?: KindView) => !v || (v.only ? k === v.only : v.not ? k !== v.not : true);
+
+export default function ModulePage({ module, view }: { module: WorkflowModule; view?: KindView }) {
   const { profile, isLeader, can, moduleLabel } = useAuth();
   const canAdd = can(module, 2);
   const nav = useNavigate();
@@ -65,10 +75,11 @@ export default function ModulePage({ module }: { module: WorkflowModule }) {
     ]);
     return {
       statuses: pipelines.find((p) => p.module === module)?.statuses ?? [],
-      templates: templates.filter((t) => t.status === 'published' && t.category === module && t.current_version_id),
-      records, projects, people,
+      templates: templates.filter((t) => t.status === 'published' && t.category === module && t.current_version_id
+        && matchesKind(t.draft_schema?.settings?.kind, view)),
+      records: records.filter((r) => matchesKind(r.summary?.form_kind, view)), projects, people,
     };
-  }, [module]);
+  }, [module, view?.only, view?.not]);
 
   const start = (t: FormTemplate) => nav(`/records/new?template=${t.id}`);
   const startNew = () => {
@@ -103,11 +114,11 @@ export default function ModulePage({ module }: { module: WorkflowModule }) {
   const projectName = (id: string | null) => data?.projects.find((p) => p.id === id)?.name;
   const person = (id: string) => data?.people.find((p) => p.id === id)?.full_name ?? (id === profile?.id ? profile?.full_name : 'Team member');
   const count = (k: string) => (data?.records ?? []).filter((r) => r.status === k).length;
-  const noun = NOUN[module] ?? 'record';
+  const noun = view?.noun ?? NOUN[module] ?? 'record';
 
   return (
     <div>
-      <PageHeader eyebrow="Field module" title={moduleLabel(module)} subtitle={COPY[module]}
+      <PageHeader eyebrow={GROUP_EYEBROW[module] ?? 'Field module'} title={view?.title ?? moduleLabel(module)} subtitle={view?.copy ?? COPY[module]}
         actions={data?.templates.length && canAdd ? <Button icon={<Plus className="h-5 w-5" />} onClick={startNew}>New {noun}</Button> : undefined} />
 
       {error && <ErrorBanner message={error} onRetry={reload} />}
@@ -116,7 +127,7 @@ export default function ModulePage({ module }: { module: WorkflowModule }) {
           {!data.templates.length && (
             <div className="mb-5 rounded-xl border-2 border-dashed border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
               There's no published {TEMPLATE_CATEGORY[module as keyof typeof TEMPLATE_CATEGORY]?.label.toLowerCase() ?? noun} form yet.
-              {isLeader ? <> Create one in <Link className="font-bold underline" to="/admin/templates?new=1">Form Templates</Link>.</> : ' Ask a Leader to publish one.'}
+              {isLeader ? <> Create one in <Link className="font-bold underline" to="/admin/templates?new=1">Form Templates</Link>.</> : ' Ask your HSE Manager to publish one.'}
             </div>
           )}
 
