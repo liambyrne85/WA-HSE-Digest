@@ -154,8 +154,8 @@ function Evidence({ e }: { e: DevEnrolment }) {
   };
   return (
     <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-      {e.certificate_url && <a className="inline-flex min-h-[44px] items-center gap-1 font-semibold text-steel-900 underline" href={e.certificate_url} target="_blank" rel="noopener noreferrer"><Link2 className="h-4 w-4" />Certificate link</a>}
-      {e.certificate_file && <button type="button" className="inline-flex min-h-[44px] items-center gap-1 font-semibold text-steel-900 underline" onClick={openFile}><FileUp className="h-4 w-4" />Certificate file</button>}
+      {e.certificate_url && <a className="inline-flex min-h-[44px] items-center gap-1 font-semibold text-steel-900 underline" href={e.certificate_url} target="_blank" rel="noopener noreferrer"><Link2 className="h-4 w-4" />Proof of completion</a>}
+      {e.certificate_file && <button type="button" className="inline-flex min-h-[44px] items-center gap-1 font-semibold text-steel-900 underline" onClick={openFile}><FileUp className="h-4 w-4" />Proof of completion (file)</button>}
       {e.evidence_note && <span className="text-steel-600">“{e.evidence_note}”</span>}
     </div>
   );
@@ -171,8 +171,8 @@ export function SubmitModal({ e, course, onClose, onDone }: { e: DevEnrolment; c
   const ref = useRef<HTMLInputElement>(null);
   const submit = async () => {
     setError(null);
-    if (!url.trim() && !file) return setError('Add the certificate link or upload the certificate');
-    if (url.trim() && !/^https:\/\/\S+$/i.test(url.trim())) return setError('The certificate link must start with https://');
+    if (!url.trim() && !file) return setError('Add the link to your proof of completion, or upload it');
+    if (url.trim() && !/^https:\/\/\S+$/i.test(url.trim())) return setError('The link must start with https://');
     setBusy(true);
     try {
       const stored = file ? await api.devUploadCertificate(e.id, file) : null;
@@ -185,12 +185,12 @@ export function SubmitModal({ e, course, onClose, onDone }: { e: DevEnrolment; c
     <Modal open onClose={onClose} title="Submit completion"
       footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button loading={busy} icon={<Send className="h-4 w-4" />} onClick={submit}>Send for verification</Button></>}>
       <div className="space-y-4">
-        <p className="text-sm text-steel-700"><b>{course.title}</b>. Add your certificate link, or upload the certificate or a screenshot of your results page. Your manager checks it and marks the course complete.</p>
+        <p className="text-sm text-steel-700"><b>{course.title}</b>. Add the free proof of completion from {course.provider}: the link to it, or a PDF or screenshot. You don't need to buy a certificate. Your manager checks it and marks the course complete.</p>
         {error && <ErrorBanner message={error} />}
-        <Field label="Certificate or results link" hint={`The link to your certificate or learner record on ${course.provider}`}>
+        <Field label="Link to your proof of completion" hint={`From your ${course.provider} account, once you have passed the course`}>
           <Input type="url" inputMode="url" placeholder="https://" value={url} onChange={(x) => setUrl(x.target.value)} />
         </Field>
-        <Field label="Or upload the certificate" hint="PDF or a photo">
+        <Field label="Or upload it" hint="PDF, screenshot or photo">
           <input ref={ref} type="file" accept="application/pdf,image/*" className="hidden" onChange={(x) => { setFile(x.target.files?.[0] ?? null); x.target.value = ''; }} />
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="secondary" icon={<FileUp className="h-4 w-4" />} onClick={() => ref.current?.click()}>{file ? 'Choose a different file' : 'Choose a file'}</Button>

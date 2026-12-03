@@ -97,7 +97,7 @@ export function buildDevSeed(): DevDemoDb {
   coreOf('LEADING_HAND').forEach((cid, i) => {
     const [status, s, sub, done] = plan[i] ?? ['not_started'];
     enrol({ who: 'u-emp', courseId: cid, by: 'u-sup', tier: 'LEADING_HAND', assignment: jordan.id, due: 35, note: jordan.note!, status,
-      createdAt: -40, startedAt: s, submittedAt: sub, completedAt: done, verifier: 'u-sup', evidence: status === 'submitted' ? 'Certificate from Alison attached as a link' : undefined });
+      createdAt: -40, startedAt: s, submittedAt: sub, completedAt: done, verifier: 'u-sup', evidence: status === 'submitted' ? 'Proof of completion from Alison' : undefined });
   });
   jordan.courses_added = coreOf('LEADING_HAND').length;
   enrol({ who: 'u-emp', courseId: course('Writing Better E-Mails'), status: 'in_progress', createdAt: -9, startedAt: -8 });

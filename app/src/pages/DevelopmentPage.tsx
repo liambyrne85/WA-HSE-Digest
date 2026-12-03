@@ -252,7 +252,7 @@ function BrowseTab({ data, meId, canEnrol, reload }: { data: DevData; meId: stri
       })}
       {shown === 0 && <EmptyState icon={<BookOpenCheck className="h-10 w-10" />} title="No courses match those filters" />}
       <p className="border-t border-steel-200 pt-3 text-xs text-steel-500">
-        Courses are run by Alison and are free to study; certificates are optional and paid. A pass needs 80% on each assessment.
+        Courses are run by Alison and are free. When you pass (80% on each assessment), send the free proof of completion from your Alison account; you don't need to buy a certificate.
         These courses build leadership skills. They don't replace WA safety tickets, licences or site inductions.
       </p>
     </div>

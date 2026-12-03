@@ -2023,15 +2023,15 @@ export function createDemoApi(): Api {
       if (!['not_started', 'in_progress'].includes(e.status)) throw new Error(`This course can't be submitted (it is ${e.status.replace('_', ' ')})`);
       const url = evid.url?.trim() || null;
       const file = evid.file?.trim() || null;
-      if (!url && !file) throw new Error('Add the certificate link or upload the certificate');
-      if (url && !/^https:\/\/\S+$/i.test(url)) throw new Error('The certificate link must start with https://');
+      if (!url && !file) throw new Error('Add the link to your proof of completion, or upload it');
+      if (url && !/^https:\/\/\S+$/i.test(url)) throw new Error('The link must start with https://');
       devUpdate(e, { status: 'submitted', submitted_at: nowIso(), started_at: e.started_at ?? nowIso(), certificate_url: url, certificate_file: file,
         evidence_note: evid.note?.trim() || null }, evid.note);
       const title = dev().courses.find((c) => c.id === e.course_id)!.title;
       const who = db.profiles.find((p) => p.id === e.profile_id)?.full_name ?? 'Someone';
       const mgr = lineManagerOf(e.profile_id);
       const recips = mgr ? [mgr] : db.profiles.filter((p) => p.is_active && p.id !== e.profile_id && levelFor(p, 'development') >= 4).map((p) => p.id);
-      recips.forEach((r) => devNotify(r, `${who} finished a course`, `${who} submitted evidence for ${title}. Check it and verify it.`, mgr ? '/development/team' : '/development/all'));
+      recips.forEach((r) => devNotify(r, `${who} finished a course`, `${who} sent proof of completion for ${title}. Check it and verify it.`, mgr ? '/development/team' : '/development/all'));
       commit();
       await delay(null);
     },

@@ -64,7 +64,7 @@ export function DevelopmentTeamTab({ data, meId, scope, ids, reload }: { data: D
 
   const exportCsv = () => {
     const header = ['Person', 'Position', 'Site', 'Manager', 'Pathway', 'Course', 'Provider', 'Core or elective', 'Status', 'Overdue', 'How', 'Assigned by',
-      'Due', 'Started', 'Submitted', 'Completed', 'Verified by', 'Certificate link', 'Course link'];
+      'Due', 'Started', 'Submitted', 'Completed', 'Verified by', 'Proof of completion link', 'Course link'];
     const out: (string | number | null)[][] = [header];
     for (const r of rows) {
       const proj = projects.find((p) => p.id === siteOf(r.id));

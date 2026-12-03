@@ -5,7 +5,7 @@
 --     outside provider (Alison by default); nothing is hosted or embedded here.
 --   * Enrolments: a person enrols themselves, or their manager / an
 --     Administrator assigns courses or a whole pathway with a due date.
---     Completion is self-reported with evidence (certificate link or file) and
+--     Completion is self-reported with Alison's free proof of completion (link or file) and
 --     verified by the manager. Nobody verifies their own completion.
 --   * Every change to an enrolment writes an event (dev_enrolment_events).
 --   * People can't write enrolments directly: every change goes through the
@@ -534,9 +534,9 @@ begin
   if e.status not in ('not_started', 'in_progress') then
     raise exception 'This course can''t be submitted (it is %)', replace(e.status, '_', ' ');
   end if;
-  if url is null and f is null then raise exception 'Add the certificate link or upload the certificate'; end if;
-  if url is not null and url !~* '^https://[^[:space:]]+$' then raise exception 'The certificate link must start with https://'; end if;
-  if f is not null and f !~ '^storage:form-uploads/' then raise exception 'Upload the certificate through the app'; end if;
+  if url is null and f is null then raise exception 'Add the link to your proof of completion, or upload it'; end if;
+  if url is not null and url !~* '^https://[^[:space:]]+$' then raise exception 'The link must start with https://'; end if;
+  if f is not null and f !~ '^storage:form-uploads/' then raise exception 'Upload the proof of completion through the app'; end if;
   perform set_config('app.dev_comment', coalesce(p_note, ''), true);
   update public.dev_enrolments
      set status = 'submitted', submitted_at = now(), started_at = coalesce(started_at, now()),
@@ -548,10 +548,10 @@ begin
   mgr := public.line_manager_of(e.profile_id);
   if mgr is not null then
     perform public.dev_notify(mgr, public.dev_name(e.profile_id) || ' finished a course',
-      public.dev_name(e.profile_id) || ' submitted evidence for ' || ttl || '. Check it and verify it.', '/development/team');
+      public.dev_name(e.profile_id) || ' sent proof of completion for ' || ttl || '. Check it and verify it.', '/development/team');
   else
     perform public.dev_notify(p.id, public.dev_name(e.profile_id) || ' finished a course',
-      public.dev_name(e.profile_id) || ' submitted evidence for ' || ttl || '. Check it and verify it.', '/development/all')
+      public.dev_name(e.profile_id) || ' sent proof of completion for ' || ttl || '. Check it and verify it.', '/development/all')
       from public.profiles p where p.is_active and public.module_level('development', p.id) >= 4 and p.id <> e.profile_id;
   end if;
 end $$;
@@ -646,7 +646,7 @@ begin
      where e.status in ('not_started', 'in_progress') and e.due_date = today + 7 and e.due_reminder_on is null
   loop
     perform public.dev_notify(r.profile_id, 'Course due in 7 days: ' || r.title,
-      'Due ' || public.dev_date(r.due_date) || '. Finish it on Alison, then submit your certificate in the app.', '/development');
+      'Due ' || public.dev_date(r.due_date) || '. Finish it on Alison, then send your proof of completion in the app.', '/development');
     update public.dev_enrolments set due_reminder_on = today where id = r.id;
     n := n + 1;
   end loop;
