@@ -1,6 +1,6 @@
 import {
   ArrowDown, ArrowLeft, ArrowUp, CalendarDays, CheckSquare, Clock, ChevronDown, ChevronRight, Copy, Eye, Hash, History, Image, List,
-  PenLine, Plus, Rocket, Save, Table2, ToggleLeft, Trash2, Type,
+  PenLine, Plus, Rocket, Save, Table2, ToggleLeft, Trash2, Truck, Type, UserRound,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useBlocker, useParams } from 'react-router-dom';
@@ -11,15 +11,17 @@ import {
 import { useConfirm } from '../../contexts/ConfirmContext';
 import { useToast } from '../../contexts/ToastContext';
 import { api } from '../../lib/api';
-import { MODULE_FIELDS, QUESTION_TYPE, TEMPLATE_CATEGORY, TEMPLATE_STATUS, formatDate } from '../../lib/labels';
-import type { FormTemplate, FormTemplateVersion, LookupList, PipelineStatus, Question, QuestionType, Section, TableColumn, TemplateCategory, TemplateSchema, WorkflowModule, WorkflowPipeline } from '../../lib/types';
+import { ASSET_CATEGORIES, ASSET_CATEGORY, MODULE_FIELDS, QUESTION_TYPE, TEMPLATE_CATEGORY, TEMPLATE_STATUS, formatDate } from '../../lib/labels';
+
+const FORM_KIND: Record<FormKind, string> = { incident: 'Incident', hazard: 'Hazard', ccv: 'Critical control verification (CCV)', inspection: 'Inspection', prestart: 'Pre-start', worklog: 'Daily work log' };
+import type { AssetCategory, FormKind, FormTemplate, FormTemplateVersion, LookupList, PipelineStatus, Question, QuestionType, Section, TableColumn, TemplateCategory, TemplateSchema, WorkflowModule, WorkflowPipeline } from '../../lib/types';
 import { errMsg } from '../../lib/useAsync';
 import { useIsDesktop } from '../../lib/useMediaQuery';
 
 const rid = (p: string) => `${p}-${Math.random().toString(36).slice(2, 8)}`;
 
 const TYPE_ICON: Record<QuestionType, typeof Type> = {
-  pass_fail_na: CheckSquare, yes_no: ToggleLeft, text: Type, number: Hash, dropdown: List, photo: Image, signature: PenLine, table: Table2, date: CalendarDays, datetime: Clock,
+  pass_fail_na: CheckSquare, yes_no: ToggleLeft, text: Type, number: Hash, dropdown: List, photo: Image, signature: PenLine, table: Table2, date: CalendarDays, datetime: Clock, person: UserRound, asset: Truck,
 };
 
 const DEFAULT_COLUMNS: TableColumn[] = [
@@ -138,7 +140,18 @@ function QuestionEditor({ q, index, count, lists, fieldOptions, onChange, onMove
           )}
           {q.type === 'text' && <Checkbox label="Multi-line answer" checked={!!q.multiline} onChange={(v) => set('multiline', v || undefined)} />}
           {q.type === 'table' && <ColumnsEditor columns={q.columns ?? DEFAULT_COLUMNS} onChange={(c) => set('columns', c)} />}
-          {!['photo', 'signature', 'table'].includes(q.type) && (
+          {(q.type === 'person' || q.type === 'asset') && (
+            <Checkbox label={q.type === 'person' ? 'Allow more than one person' : 'Allow more than one item'} checked={!!q.multiple} onChange={(v) => set('multiple', v || undefined)} />
+          )}
+          {q.type === 'asset' && (
+            <Field label="Only show" hint="Picks come from the Plant & Equipment register.">
+              <Select value={q.assetCategory ?? ''} onChange={(e) => set('assetCategory', (e.target.value || undefined) as AssetCategory | undefined)}>
+                <option value="">Every category</option>
+                {ASSET_CATEGORIES.map((c) => <option key={c} value={c}>{ASSET_CATEGORY[c]!.label}</option>)}
+              </Select>
+            </Field>
+          )}
+          {!['photo', 'signature', 'table', 'person', 'asset'].includes(q.type) && (
             <Field label="Rule field name (optional)" hint={q.lookupKey ? 'Dropdowns linked to a list already feed their field (e.g. Severity). Set a name here to override.' : 'Lets workflow rules test this answer by name, e.g. residual_risk or score.'}>
               <Input list={`fields-${q.id}`} value={q.fieldKey ?? ''} placeholder="e.g. residual_risk"
                 onChange={(e) => set('fieldKey', e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_') || undefined)} />
@@ -250,7 +263,7 @@ function VersionsPanel({ versions, current, onView, onRestore }: {
             <p className="font-display text-xl font-bold">v{v.version}</p>
             {v.version === current && <Badge color="green">Live</Badge>}
           </div>
-          <p className="text-sm text-steel-700">{v.change_note || <span className="italic text-steel-400">No change note</span>}</p>
+          <p className="text-sm text-steel-700">{v.change_note || <span className="italic text-steel-500">No change note</span>}</p>
           <p className="mt-1 text-xs text-steel-500">Published {formatDate(v.published_at)} · {v.schema.sections.reduce((n, s) => n + s.questions.length, 0)} questions</p>
           <div className="mt-2 flex gap-2">
             <Button size="sm" variant="secondary" icon={<Eye className="h-4 w-4" />} onClick={() => onView(v)}>View</Button>
@@ -418,8 +431,24 @@ export default function TemplateBuilderPage() {
           <Checkbox label="Requires supervisor sign-off" checked={!!schema.settings?.requireSignOff}
             onChange={(v) => updateSchema({ ...schema, settings: { ...schema.settings, requireSignOff: v } })} />
           {meta.category === 'plant_prestart' && (
-            <Checkbox label="Pick a vehicle from the register (critical fails tag it out of service)" checked={!!schema.settings?.requireVehicle}
+            <Checkbox label="Must pick an item from the plant register (critical fails tag it out of service)" checked={!!schema.settings?.requireVehicle}
               onChange={(v) => updateSchema({ ...schema, settings: { ...schema.settings, requireVehicle: v || undefined } })} />
+          )}
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Kind of form" hint="Sorts it in the Safety Hub and registers (e.g. Hazards sit inside Incidents).">
+            <Select value={schema.settings?.kind ?? ''} onChange={(e) => updateSchema({ ...schema, settings: { ...schema.settings, kind: (e.target.value || undefined) as FormKind | undefined } })}>
+              <option value="">General</option>
+              {(Object.entries(FORM_KIND) as [FormKind, string][]).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </Select>
+          </Field>
+          {meta.category === 'plant_prestart' && (
+            <Field label="Used for" hint="The register offers this form for items in this category.">
+              <Select value={schema.settings?.assetCategory ?? ''} onChange={(e) => updateSchema({ ...schema, settings: { ...schema.settings, assetCategory: (e.target.value || undefined) as AssetCategory | undefined } })}>
+                <option value="">Any item</option>
+                {ASSET_CATEGORIES.map((c) => <option key={c} value={c}>{ASSET_CATEGORY[c]!.label}</option>)}
+              </Select>
+            </Field>
           )}
         </div>
         {moduleStatuses.length > 0 && (

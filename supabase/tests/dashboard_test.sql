@@ -9,8 +9,8 @@ insert into public.vehicles (id, fleet_number, rego, vehicle_type, project_id, o
 
 create temp table dv as
 select (select current_version_id from public.form_templates where name = 'Vehicle Pre-Start') as vps,
-       (select current_version_id from public.form_templates where name = 'Safety Event Report') as se,
-       (select current_version_id from public.form_templates where category = 'field_leadership') as fl;
+       (select current_version_id from public.form_templates where name = 'Incident Report') as se,
+       (select current_version_id from public.form_templates where name = 'Field Leadership') as fl;
 grant select on dv to authenticated;
 
 -- Visibility of the register
@@ -19,7 +19,7 @@ select tests.login('22222222-2222-2222-2222-222222222222');
 select tests.assert_count('select * from public.vehicles', 2, 'worker sees vehicles on their primary project');
 select tests.assert_fails($$insert into public.vehicles (fleet_number) values ('ROGUE')$$, 'worker cannot add vehicles');
 select tests.login('13131313-1313-1313-1313-131313131313');
-select tests.assert_count('select * from public.vehicles', 2, 'PM sees vehicles on their projects');
+select tests.assert_count('select * from public.vehicles', 3, 'Managers (Plant: full) see the whole register');
 select tests.login('33333333-3333-3333-3333-333333333333');
 select tests.assert_count('select * from public.vehicles', 1, 'subcontractor supervisor sees only vehicles their own people operate');
 update public.vehicles set notes = 'x' where id = 'bbbbbbbb-0000-0000-0000-000000000001';

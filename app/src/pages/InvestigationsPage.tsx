@@ -7,6 +7,8 @@ import {
 } from '../components/ui';
 import { ActionsPanel } from '../components/actions/ActionsPanel';
 import { useAuth } from '../contexts/AuthContext';
+import { CustomFieldsCard } from '../components/custom/CustomFields';
+import { useTheme } from '../contexts/ThemeContext';
 import { useToast } from '../contexts/ToastContext';
 import { api } from '../lib/api';
 import { INCIDENT_CATEGORY, INVESTIGATION_STATUS, ROLE_LABEL, daysUntil, formatDate, formatDateTime } from '../lib/labels';
@@ -18,6 +20,8 @@ const isOverdue = (i: Investigation) => i.status !== 'closed' && (daysUntil(i.du
 
 /** Investigations register: open ones first, overdue in red. Visibility follows the incident (database RLS). */
 export default function InvestigationsPage() {
+  const { moduleLabel } = useAuth();
+  const dueDays = useTheme().settings.investigation_due_days ?? 14;
   const [params, setParams] = useSearchParams();
   const tab = (params.get('tab') as Tab) || 'open';
   const [q, setQ] = useState('');
@@ -46,7 +50,7 @@ export default function InvestigationsPage() {
 
   return (
     <div>
-      <PageHeader eyebrow="Safety" title="Investigations" subtitle="Open an investigation from a safety event. Due 14 days after the event unless changed." />
+      <PageHeader eyebrow="Safety" title={moduleLabel('investigation')} subtitle={`Open an investigation from a safety event. Due ${dueDays} days after the event unless changed.`} />
       <Tabs value={tab} onChange={(k) => setParams(k === 'open' ? {} : { tab: k }, { replace: true })} tabs={[
         { key: 'open', label: 'Open', count: all.filter((i) => i.status !== 'closed').length },
         { key: 'overdue', label: 'Overdue', count: all.filter(isOverdue).length },
@@ -54,7 +58,7 @@ export default function InvestigationsPage() {
         { key: 'all', label: 'All', count: all.length },
       ]} />
       <div className="relative my-4 max-w-md">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-steel-400" />
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-steel-500" />
         <Input aria-label="Search investigations" placeholder="Reference, event type, lead…" className="pl-10" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
       {!list.length ? (
@@ -79,7 +83,7 @@ export default function InvestigationsPage() {
                   </div>
                   {cat && <span className="hidden sm:inline"><Badge color={cat.color} dot={false}>{cat.label}</Badge></span>}
                   {overdue ? <Badge color="red">{-(daysUntil(i.due_date) ?? 0)}d overdue</Badge> : <Badge color={INVESTIGATION_STATUS[i.status]!.color}>{INVESTIGATION_STATUS[i.status]!.label}</Badge>}
-                  <ArrowRight className="h-4 w-4 shrink-0 text-steel-400" />
+                  <ArrowRight className="h-4 w-4 shrink-0 text-steel-500" />
                 </Link>
               </li>
             );
@@ -106,7 +110,7 @@ const STEPS = [
  *  an independent reviewer confirms the actions address the gaps and closes it (or sends it back). */
 export function InvestigationDetailPage() {
   const { id } = useParams();
-  const { profile, isLeader, isProjectLead } = useAuth();
+  const { profile, level } = useAuth();
   const toast = useToast();
   const [form, setForm] = useState<Investigation | null>(null);
   const [busy, setBusy] = useState(false);
@@ -131,8 +135,8 @@ export function InvestigationDetailPage() {
   if (error || !data || !form) return <ErrorBanner message={error ?? 'Not found'} />;
   const { inv, incident } = data;
   const isLead = inv.lead_id === profile?.id;
-  const canEdit = (isLeader || isLead || isProjectLead) && ['open', 'in_progress'].includes(inv.status);
-  const canReview = (isLeader || isProjectLead) && !isLead && inv.status === 'review';
+  const canEdit = (level('investigation') >= 3 || isLead) && ['open', 'in_progress'].includes(inv.status);
+  const canReview = level('investigation') >= 3 && !isLead && inv.status === 'review';
   const person = (pid: string | null | undefined) => data.people.find((p) => p.id === pid)?.full_name ?? (pid === profile?.id ? profile?.full_name : pid ? 'Team member' : 'Unassigned');
   const dirty = (['lead_id', 'due_date', 'findings', 'root_cause', 'corrective_actions', 'no_actions_reason'] as const).some((k) => (form[k] ?? '') !== (inv[k] ?? ''));
   const overdue = isOverdue(inv);
@@ -183,7 +187,7 @@ export function InvestigationDetailPage() {
       <ol className="-mx-4 mb-5 flex gap-1 overflow-x-auto px-4 sm:mx-0 sm:px-0" aria-label="Investigation steps">
         {STEPS.map((st, i) => (
           <li key={st.key} className={clsx('flex min-w-[120px] flex-1 items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-bold uppercase',
-            i === step ? 'bg-steel-900 text-white' : i < step ? 'bg-emerald-50 text-emerald-800' : 'bg-white text-steel-400 ring-1 ring-steel-200')}>
+            i === step ? 'bg-steel-900 text-white' : i < step ? 'bg-emerald-50 text-emerald-800' : 'bg-white text-steel-500 ring-1 ring-steel-200')}>
             {i < step ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-current/10 text-[10px]">{i + 1}</span>}
             <span className="truncate">{st.label}</span>
           </li>
@@ -220,7 +224,7 @@ export function InvestigationDetailPage() {
           </Card>
 
           {(findingsReady || data.actions.length > 0) ? (
-            <ActionsPanel investigationId={inv.id} projectId={inv.project_id} canRaise={canEdit} title="2 · Actions to close the gaps"
+            <ActionsPanel investigationId={inv.id} projectId={inv.project_id} canRaise={canEdit && level('action') >= 2} title="2 · Actions to close the gaps"
               emptyText="Raise an action for each gap or root cause found, assigned to a person with a close-out date." />
           ) : (
             <Card title="2 · Actions to close the gaps"><p className="text-sm text-steel-500">Record the findings and root cause first, then raise the actions that address them.</p></Card>
@@ -285,16 +289,18 @@ export function InvestigationDetailPage() {
               </Link>
             ) : <p className="px-4 py-3 text-sm text-steel-500">You can't open the incident record.</p>}
           </Card>
+          <CustomFieldsCard entity="investigation" values={inv.custom} canEdit={canEdit}
+            onSave={async (v) => { await api.saveInvestigation({ id: inv.id, custom: v }); await reload(); }} />
           <Card title="History" padded={false}>
             <ol className="max-h-96 divide-y divide-steel-100 overflow-y-auto">
-              <li className="flex gap-2.5 px-4 py-2.5 text-sm"><History className="mt-0.5 h-4 w-4 shrink-0 text-steel-400" />
-                <div><p>Opened</p><p className="text-xs text-steel-400">{formatDateTime(inv.opened_at)}</p></div></li>
+              <li className="flex gap-2.5 px-4 py-2.5 text-sm"><History className="mt-0.5 h-4 w-4 shrink-0 text-steel-500" />
+                <div><p>Opened</p><p className="text-xs text-steel-500">{formatDateTime(inv.opened_at)}</p></div></li>
               {[...data.audit].filter((a) => a.action === 'update').sort((a, b) => b.changed_at.localeCompare(a.changed_at)).map((a) => (
                 <li key={a.id} className="flex gap-2.5 px-4 py-2.5 text-sm">
-                  <History className="mt-0.5 h-4 w-4 shrink-0 text-steel-400" />
+                  <History className="mt-0.5 h-4 w-4 shrink-0 text-steel-500" />
                   <div className="min-w-0">
                     <p className="text-steel-800"><b>{person(a.changed_by)}</b>: {Object.keys(a.new_data ?? {}).filter((k) => FIELD[k]).map((k) => `${FIELD[k]} ${show(k, a.old_data?.[k])} → ${show(k, a.new_data?.[k])}`).join('; ') || 'updated'}</p>
-                    <p className="text-xs text-steel-400">{formatDateTime(a.changed_at)}</p>
+                    <p className="text-xs text-steel-500">{formatDateTime(a.changed_at)}</p>
                   </div>
                 </li>
               ))}

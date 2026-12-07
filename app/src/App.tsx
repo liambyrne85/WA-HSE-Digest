@@ -4,7 +4,8 @@ import PublicScaffoldPage, { AFTER_LOGIN_KEY } from './pages/PublicScaffoldPage'
 import { AppShell } from './components/layout/AppShell';
 import { Spinner } from './components/ui';
 import { useAuth } from './contexts/AuthContext';
-import type { AppRole } from './lib/types';
+import type { AccessLevel, AppRole, ModuleKey } from './lib/types';
+import CustomisePage from './pages/admin/CustomisePage';
 import DashboardPage from './pages/DashboardPage';
 import LoginPage from './pages/LoginPage';
 import ApprovalsPage from './pages/ApprovalsPage';
@@ -22,7 +23,15 @@ import TemplatesPage from './pages/admin/TemplatesPage';
 import PeoplePage from './pages/admin/PeoplePage';
 import PersonPage from './pages/PersonPage';
 import WorkflowPage from './pages/admin/WorkflowPage';
-import VehiclesPage from './pages/VehiclesPage';
+import PlantPage, { AssetDetailPage } from './pages/VehiclesPage';
+import SafetyHubPage from './pages/SafetyHubPage';
+import OrgChartPage from './pages/OrgChartPage';
+import AccessControlPage from './pages/admin/AccessControlPage';
+import WellbeingPage, { WellbeingManagePage } from './pages/WellbeingPage';
+import WellbeingPackPage from './pages/WellbeingPackPage';
+import WellbeingSurveyPage, { WellbeingSurveyResultsPage } from './pages/WellbeingSurveyPage';
+import DevelopmentPage from './pages/DevelopmentPage';
+import DevelopmentPersonPage from './pages/DevelopmentTeam';
 import ActionsPage from './pages/ActionsPage';
 import ActionDetailPage from './pages/ActionDetailPage';
 import ScaffoldsPage from './pages/scaffolds/ScaffoldsPage';
@@ -38,6 +47,24 @@ function RequireRole({ roles, children }: { roles: AppRole[]; children: JSX.Elem
   if (!role || !roles.includes(role)) return <Navigate to="/" replace />;
   return children;
 }
+
+/** Module screens: switched on and at least View (or `min`) for this person. */
+function RequireModule({ module, min = 1, children }: { module: ModuleKey; min?: AccessLevel; children: JSX.Element }) {
+  const { can, modules, isAdmin } = useAuth();
+  const m = modules.find((x) => x.key === module);
+  if (!can(module, min) || (m && !m.enabled && !isAdmin)) return <Navigate to="/" replace />;
+  return children;
+}
+
+/** Administrators and people with full Safety access (HSE Manager). */
+function RequireLeader({ children }: { children: JSX.Element }) {
+  const { isLeader } = useAuth();
+  if (!isLeader) return <Navigate to="/" replace />;
+  return children;
+}
+
+const HAZARDS = { only: 'hazard' as const, title: 'Hazards', noun: 'hazard', copy: 'Hazards reported in the field, rated by likelihood and consequence, with the control put in place.' };
+const INCIDENTS = { not: 'hazard' as const, title: 'Incidents', noun: 'incident', copy: 'Injuries, near misses, damage and environmental incidents. High-severity incidents are escalated automatically.' };
 
 export default function App() {
   const { session, profile, loading } = useAuth();
@@ -76,38 +103,54 @@ export default function App() {
     <AppShell>
       <Routes>
         <Route path="/" element={<DashboardPage />} />
-        <Route path="/projects" element={<ProjectsPage />} />
-        <Route path="/training" element={<TrainingPage />} />
+        <Route path="/projects" element={<RequireModule module="projects"><ProjectsPage /></RequireModule>} />
+        <Route path="/training" element={<RequireModule module="training"><TrainingPage /></RequireModule>} />
+        <Route path="/development" element={<RequireModule module="development"><DevelopmentPage /></RequireModule>} />
+        <Route path="/development/person/:id" element={<RequireModule module="development"><DevelopmentPersonPage /></RequireModule>} />
+        <Route path="/development/:tab" element={<RequireModule module="development"><DevelopmentPage /></RequireModule>} />
         <Route path="/profile" element={<ProfilePage />} />
         <Route path="/crew" element={<Navigate to="/people" replace />} />
-        <Route path="/people" element={<RequireRole roles={['admin', 'hset', 'project_manager', 'supervisor']}><PeoplePage /></RequireRole>} />
+        <Route path="/people" element={<RequireModule module="people"><PeoplePage /></RequireModule>} />
+        <Route path="/people/org" element={<OrgChartPage />} />
+        <Route path="/people/access" element={<RequireRole roles={['admin']}><AccessControlPage /></RequireRole>} />
         <Route path="/people/:id" element={<PersonPage />} />
-        <Route path="/safety" element={<ModulePage key="safety_event" module="safety_event" />} />
-        <Route path="/dfr" element={<ModulePage key="daily_field_report" module="daily_field_report" />} />
-        <Route path="/timesheets" element={<ModulePage key="timesheet" module="timesheet" />} />
-        <Route path="/prestart" element={<ModulePage key="plant_prestart" module="plant_prestart" />} />
-        <Route path="/risk" element={<ModulePage key="risk_assessment" module="risk_assessment" />} />
-        <Route path="/leadership" element={<RequireRole roles={['admin', 'hset', 'project_manager', 'supervisor']}><ModulePage key="field_leadership" module="field_leadership" /></RequireRole>} />
-        <Route path="/vehicles" element={<VehiclesPage />} />
+        <Route path="/safety" element={<RequireModule module="safety_event"><SafetyHubPage /></RequireModule>} />
+        <Route path="/incidents" element={<RequireModule module="safety_event"><ModulePage key="incidents" module="safety_event" view={INCIDENTS} /></RequireModule>} />
+        <Route path="/hazards" element={<RequireModule module="safety_event"><ModulePage key="hazards" module="safety_event" view={HAZARDS} /></RequireModule>} />
+        <Route path="/wellbeing" element={<RequireModule module="wellbeing"><WellbeingPage /></RequireModule>} />
+        <Route path="/wellbeing/manage" element={<RequireModule module="wellbeing" min={4}><WellbeingManagePage /></RequireModule>} />
+        <Route path="/wellbeing/survey" element={<RequireModule module="wellbeing" min={2}><WellbeingSurveyPage /></RequireModule>} />
+        <Route path="/wellbeing/survey/results" element={<RequireModule module="wellbeing" min={4}><WellbeingSurveyResultsPage /></RequireModule>} />
+        <Route path="/wellbeing/pack" element={<RequireModule module="wellbeing"><WellbeingPackPage /></RequireModule>} />
+        <Route path="/wellbeing/pack/:month" element={<RequireModule module="wellbeing"><WellbeingPackPage /></RequireModule>} />
+        <Route path="/dfr" element={<RequireModule module="daily_field_report"><ModulePage key="daily_field_report" module="daily_field_report" /></RequireModule>} />
+        <Route path="/timesheets" element={<RequireModule module="timesheet"><ModulePage key="timesheet" module="timesheet" /></RequireModule>} />
+        <Route path="/prestart" element={<RequireModule module="plant_prestart"><ModulePage key="plant_prestart" module="plant_prestart" /></RequireModule>} />
+        <Route path="/risk" element={<RequireModule module="risk_assessment"><ModulePage key="risk_assessment" module="risk_assessment" /></RequireModule>} />
+        <Route path="/leadership" element={<RequireModule module="field_leadership"><ModulePage key="field_leadership" module="field_leadership" /></RequireModule>} />
+        <Route path="/plant" element={<RequireModule module="vehicle"><PlantPage /></RequireModule>} />
+        <Route path="/plant/:id" element={<RequireModule module="vehicle"><AssetDetailPage /></RequireModule>} />
+        <Route path="/vehicles" element={<Navigate to="/plant?cat=vehicle" replace />} />
         <Route path="/actions" element={<ActionsPage />} />
         <Route path="/actions/:id" element={<ActionDetailPage />} />
-        <Route path="/scaffolds" element={<ScaffoldsPage />} />
+        <Route path="/scaffolds" element={<RequireModule module="scaffold"><ScaffoldsPage /></RequireModule>} />
         <Route path="/scaffolds/inspections/:id" element={<ScaffoldInspectionPage />} />
         <Route path="/scaffolds/:id" element={<ScaffoldDetailPage />} />
         <Route path="/scaffolds/:id/inspect" element={<ScaffoldInspectPage />} />
         <Route path="/admin/scaffolds" element={<RequireRole roles={['admin']}><ScaffoldSettingsPage /></RequireRole>} />
-        <Route path="/investigations" element={<RequireRole roles={['admin', 'hset', 'project_manager', 'supervisor']}><InvestigationsPage /></RequireRole>} />
+        <Route path="/investigations" element={<RequireModule module="investigation"><InvestigationsPage /></RequireModule>} />
         <Route path="/investigations/:id" element={<InvestigationDetailPage />} />
-        <Route path="/audits" element={<RequireRole roles={['admin', 'hset', 'project_manager', 'supervisor']}><ModulePage key="audit" module="audit" /></RequireRole>} />
+        <Route path="/audits" element={<RequireModule module="audit"><ModulePage key="audit" module="audit" /></RequireModule>} />
         <Route path="/records/new" element={<RecordFormPage />} />
         <Route path="/records/:id" element={<RecordDetailPage />} />
         <Route path="/records/:id/edit" element={<RecordFormPage />} />
-        <Route path="/approvals" element={<ApprovalsPage />} />
+        <Route path="/approvals" element={<RequireModule module="approvals"><ApprovalsPage /></RequireModule>} />
+        <Route path="/admin/customise" element={<RequireRole roles={['admin']}><CustomisePage /></RequireRole>} />
         <Route path="/admin/branding" element={<RequireRole roles={['admin']}><BrandingPage /></RequireRole>} />
         <Route path="/admin/users" element={<Navigate to="/people" replace />} />
-        <Route path="/admin/templates" element={<RequireRole roles={['admin', 'hset']}><TemplatesPage /></RequireRole>} />
-        <Route path="/admin/templates/:id" element={<RequireRole roles={['admin', 'hset']}><TemplateBuilderPage /></RequireRole>} />
-        <Route path="/admin/workflow" element={<RequireRole roles={['admin', 'hset']}><WorkflowPage /></RequireRole>} />
+        <Route path="/admin/templates" element={<RequireLeader><TemplatesPage /></RequireLeader>} />
+        <Route path="/admin/templates/:id" element={<RequireLeader><TemplateBuilderPage /></RequireLeader>} />
+        <Route path="/admin/workflow" element={<RequireLeader><WorkflowPage /></RequireLeader>} />
         <Route path="/login" element={<Navigate to="/" replace />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>

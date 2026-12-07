@@ -1,6 +1,6 @@
 import { clsx } from 'clsx';
 import {
-  ArrowDown, ArrowRight, ArrowUp, Bell, FlaskConical, GitBranch, List, Lock, Mail, MessageSquare, Pencil, Plus, Save, Trash2, Workflow, X, Zap,
+  ArrowDown, ArrowRight, ArrowUp, Bell, Clock, FlaskConical, GitBranch, List, Lock, Mail, MessageSquare, Pencil, Plus, Save, Trash2, Workflow, X, Zap,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -9,16 +9,15 @@ import {
 import { useConfirm } from '../../contexts/ConfirmContext';
 import { useToast } from '../../contexts/ToastContext';
 import { api } from '../../lib/api';
-import { MODULE_FIELDS, MODULE_LABEL, OPERATOR_LABEL, ROLE_LABEL, TRIGGER_LABEL } from '../../lib/labels';
+import { COMMON_RECIPIENTS, MODULE_FIELDS, MODULE_LABEL, MODULE_RECIPIENTS, MODULE_TRIGGERS, OPERATOR_LABEL, ROLE_LABEL, TRIGGER_LABEL, applyStatusLabels, isFormModule } from '../../lib/labels';
 import type {
-  ActionType, AppRole, BadgeColor, FormTemplate, JobRole, LookupList, LookupValue, PipelineStatus, RuleAction, WorkflowModule, WorkflowPipeline, WorkflowRule, WorkflowTrigger,
+  ActionType, AppRole, BadgeColor, CustomEntity, CustomField, DirectoryEntry, FormTemplate, JobRole, LookupList, LookupValue, PipelineStatus, RuleAction, WorkflowModule, WorkflowPipeline, WorkflowRule, WorkflowTrigger,
 } from '../../lib/types';
 import { errMsg, useAsync } from '../../lib/useAsync';
 
 type Tab = 'rules' | 'pipelines' | 'lists' | 'test';
 const MODULES = Object.keys(MODULE_LABEL) as WorkflowModule[];
-const TRIGGERS = Object.keys(TRIGGER_LABEL) as WorkflowTrigger[];
-const ROLES: AppRole[] = ['admin', 'hset', 'project_manager', 'supervisor', 'worker'];
+const ROLES: AppRole[] = ['admin', 'project_manager', 'worker'];
 const COLORS: BadgeColor[] = ['slate', 'blue', 'amber', 'orange', 'green', 'red', 'purple'];
 const ACTION_META: Record<ActionType, { label: string; icon: typeof Bell }> = {
   in_app: { label: 'In-app alert', icon: Bell },
@@ -26,11 +25,35 @@ const ACTION_META: Record<ActionType, { label: string; icon: typeof Bell }> = {
   sms: { label: 'SMS', icon: MessageSquare },
 };
 
-function recipientLabel(r: string) {
-  if (r.startsWith('role:')) return r === 'role:hset' ? 'HSET' : `${ROLE_LABEL[r.slice(5) as AppRole] ?? r.slice(5)}s`;
-  if (r === 'submitter') return 'Record submitter';
+function recipientLabel(r: string, module?: WorkflowModule, people: { id: string; full_name: string }[] = []) {
+  if (r.startsWith('role:')) return r === 'role:hset' ? 'HSE (old role)' : `${ROLE_LABEL[r.slice(5) as AppRole] ?? r.slice(5)}s`;
+  const common = COMMON_RECIPIENTS.find((x) => x.key === r);
+  if (common) return common.label;
+  const special = module && MODULE_RECIPIENTS[module].find((x) => x.key === r);
+  if (special) return special.label;
+  if (r === 'submitter') return module === 'training' ? 'Licence holder' : 'Record submitter';
+  if (r === 'assignee') return 'Person responsible';
+  if (r === 'creator') return 'Person who created it';
   if (r.startsWith('email:')) return r.slice(6);
+  if (r.startsWith('user:')) return people.find((p) => p.id === r.slice(5))?.full_name ?? 'Named person';
   return r;
+}
+
+/** Things a message can include, e.g. “{reference} is due {due_date}”. */
+const PLACEHOLDERS = ['reference', 'title', 'status', 'project_name', 'due_date'];
+const SCHEDULED: WorkflowTrigger[] = ['due_soon', 'record_overdue', 'ticket_expiring'];
+const ENTITY_FOR: Partial<Record<WorkflowModule, CustomEntity>> = { investigation: 'investigation', action: 'action', vehicle: 'vehicle', scaffold: 'scaffold' };
+
+/** Trigger names that read naturally for each module. */
+function triggerLabel(m: WorkflowModule, t: WorkflowTrigger) {
+  if (t === 'record_overdue') {
+    if (m === 'vehicle') return 'No pre-start done today';
+    if (m === 'training') return 'Licence or ticket has expired';
+    if (!isFormModule(m)) return 'Past its due date';
+  }
+  if (t === 'record_created' && m === 'training') return 'A licence or ticket is added';
+  if (t === 'due_soon' && m === 'scaffold') return 'Inspection or defect due soon';
+  return TRIGGER_LABEL[t];
 }
 
 const slug = (s: string) => s.toLowerCase().trim().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
@@ -52,33 +75,107 @@ function questionFields(templates: FormTemplate[], module: WorkflowModule, value
 }
 
 let QUESTION_LABELS: Record<string, string> = {};
+let CUSTOM_LABELS: Record<string, string> = {};
 
 function describeTrigger(r: Pick<WorkflowRule, 'module' | 'trigger_event' | 'trigger_config'>, pipelines: WorkflowPipeline[]) {
   const c = r.trigger_config ?? {};
   const statusLabel = (k?: string) => pipelines.find((p) => p.module === r.module)?.statuses.find((s) => s.key === k)?.label ?? k;
   switch (r.trigger_event) {
     case 'status_changed':
-      return `Status changes${c.from_status ? ` from “${statusLabel(c.from_status)}”` : ''}${c.to_status ? ` to “${statusLabel(c.to_status)}”` : ''}`;
+      return `Status changes${c.from_status ? ` from “${statusLabel(c.from_status)}”` : ''}${c.to_status ? ` to “${statusLabel(c.to_status)}”` : ''}${cond(c)}`;
     case 'field_condition': {
-      const f = MODULE_FIELDS[r.module].find((x) => x.key === c.field)?.label ?? QUESTION_LABELS[c.field ?? ''] ?? c.field ?? '?';
+      const f = fieldName(c.field ?? '?');
+      if (c.operator === 'empty' || c.operator === 'not_empty') return `${f} ${OPERATOR_LABEL[c.operator]}`;
       const v = c.operator === 'in' ? (c.value ?? '').split(',').map((x) => x.trim()).filter(Boolean).join(', ') : c.value ?? '';
       return `${f} ${OPERATOR_LABEL[c.operator ?? 'eq']} “${v}”`;
     }
     case 'record_overdue':
-      return `Still “${statusLabel(c.status) ?? 'open'}” after ${c.after_hours ?? '?'}h`;
+      if (r.module === 'vehicle') return `No pre-start by ${c.after_hour ?? 10}:00${cond(c)}`;
+      if (!isFormModule(r.module)) return `${r.module === 'scaffold' && c.applies_to === 'defects' ? 'Defect' : r.module === 'training' ? 'Expired' : 'Overdue'}${c.days ? ` by ${c.days}+ days` : ''}${cond(c)}`;
+      return `Still “${statusLabel(c.status) ?? 'open'}” after ${c.after_hours ?? 24}h${cond(c)}`;
     case 'ticket_expiring':
-      return `Ticket expires within ${c.days_before ?? 30} days`;
+      return `Ticket expires within ${c.days ?? c.days_before ?? 30} days${cond(c)}`;
+    case 'due_soon':
+      return `${r.module === 'scaffold' && c.applies_to === 'defects' ? 'Defect' : r.module === 'scaffold' ? 'Inspection' : 'Due'} within ${c.days ?? (r.module === 'training' ? 30 : 3)} days${cond(c)}`;
     default:
-      return 'A new record is created';
+      return `${triggerLabel(r.module, r.trigger_event)}${cond(c)}`;
   }
+  function cond(c: WorkflowRule['trigger_config']) {
+    if (!c?.field) return '';
+    return ` · when ${fieldName(c.field)} ${OPERATOR_LABEL[c.operator ?? 'eq']}${['empty', 'not_empty'].includes(c.operator ?? '') ? '' : ` “${c.value ?? ''}”`}`;
+  }
+  function fieldName(k: string) { return MODULE_FIELDS[r.module].find((x) => x.key === k)?.label ?? QUESTION_LABELS[k] ?? CUSTOM_LABELS[k] ?? k; }
+}
+
+// ---------------------------------------------------------------------------
+// Condition: field · operator · value
+// ---------------------------------------------------------------------------
+type Cfg = WorkflowRule['trigger_config'];
+function ConditionEditor({ cfg, setCfg, fields, qFields, customFields, fieldValues }: {
+  cfg: Cfg; setCfg: (p: Partial<Cfg>) => void; fields: { key: string; label: string }[];
+  qFields: { key: string; label: string }[]; customFields: CustomField[]; fieldValues: { id: string; label: string; value: string }[];
+}) {
+  const noValue = cfg.operator === 'empty' || cfg.operator === 'not_empty';
+  return (
+    <div className="grid gap-4 sm:grid-cols-3">
+      <Field label="Field">
+        <Select value={cfg.field ?? ''} onChange={(e) => setCfg({ field: e.target.value || undefined, value: undefined, operator: cfg.operator ?? 'eq' })}>
+          <option value="">Select…</option>
+          <optgroup label="Record fields">
+            {fields.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
+          </optgroup>
+          {customFields.length > 0 && (
+            <optgroup label="Your extra fields">
+              {customFields.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
+            </optgroup>
+          )}
+          {qFields.length > 0 && (
+            <optgroup label="Form questions">
+              {qFields.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
+            </optgroup>
+          )}
+        </Select>
+      </Field>
+      <Field label="Operator">
+        <Select value={cfg.operator ?? 'eq'} onChange={(e) => setCfg({ operator: e.target.value as Cfg['operator'] })}>
+          {Object.entries(OPERATOR_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </Select>
+      </Field>
+      {!noValue && (
+        <Field label="Value" hint={cfg.operator === 'in' ? 'Pick one or more' : undefined}>
+          {fieldValues.length && cfg.operator !== 'in' ? (
+            <Select value={cfg.value ?? ''} onChange={(e) => setCfg({ value: e.target.value })}>
+              <option value="">Select…</option>
+              {fieldValues.map((v) => <option key={v.id} value={v.value}>{v.label}</option>)}
+            </Select>
+          ) : <Input value={cfg.value ?? ''} onChange={(e) => setCfg({ value: e.target.value })} placeholder={cfg.operator === 'in' ? 'High,Critical' : ''} />}
+        </Field>
+      )}
+      {fieldValues.length > 0 && cfg.operator === 'in' && (
+        <div className="flex flex-wrap gap-2 sm:col-span-3">
+          {fieldValues.map((v) => {
+            const sel = (cfg.value ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+            const on = sel.includes(v.value);
+            return (
+              <button key={v.id} type="button" aria-pressed={on}
+                onClick={() => setCfg({ value: (on ? sel.filter((x) => x !== v.value) : [...sel, v.value]).join(',') })}
+                className={clsx('min-h-[44px] border-2 px-3 text-sm font-semibold', on ? 'border-steel-900 bg-steel-900 text-white' : 'border-steel-200 bg-white')}>
+                {v.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
 }
 
 // ---------------------------------------------------------------------------
 // Rule editor
 // ---------------------------------------------------------------------------
-function RuleEditor({ initial, pipelines, values, jobRoles, templates, onClose, onSaved }: {
+function RuleEditor({ initial, pipelines, values, jobRoles, templates, people, customAll, onClose, onSaved }: {
   initial: Partial<WorkflowRule>; pipelines: WorkflowPipeline[]; values: LookupValue[]; jobRoles: JobRole[]; templates: FormTemplate[];
-  onClose: () => void; onSaved: () => void;
+  people: DirectoryEntry[]; customAll: CustomField[]; onClose: () => void; onSaved: () => void;
 }) {
   const [r, setR] = useState<Partial<WorkflowRule>>({
     module: 'safety_event', trigger_event: 'record_created', trigger_config: {}, approval_chain: [], actions: [],
@@ -90,20 +187,34 @@ function RuleEditor({ initial, pipelines, values, jobRoles, templates, onClose, 
   const toast = useToast();
   const cfg = r.trigger_config ?? {};
   const setCfg = (patch: Partial<typeof cfg>) => setR((x) => ({ ...x, trigger_config: { ...x.trigger_config, ...patch } }));
-  const statuses = pipelines.find((p) => p.module === r.module)?.statuses ?? [];
-  const fields = MODULE_FIELDS[r.module ?? 'safety_event'];
+  const module = r.module ?? 'safety_event';
+  const triggers = MODULE_TRIGGERS[module];
+  const scheduled = SCHEDULED.includes(r.trigger_event!);
+  const [extra, setExtra] = useState(r.trigger_event !== 'field_condition' && !!cfg.field);
+  const statuses = pipelines.find((p) => p.module === module)?.statuses ?? [];
+  const fields = MODULE_FIELDS[module];
   const field = fields.find((f) => f.key === cfg.field);
-  const qFields = questionFields(templates, r.module ?? 'safety_event', values);
+  const qFields = isFormModule(module) ? questionFields(templates, module, values) : [];
   const qField = qFields.find((f) => f.key === cfg.field);
+  const customFields = ENTITY_FOR[module] ? customAll.filter((f) => f.entity === ENTITY_FOR[module] && !f.archived_at) : [];
+  const cField = customFields.find((f) => f.key === cfg.field);
+  const statusField = cfg.field === 'status' && !isFormModule(module);
   const fieldValues: { id: string; label: string; value: string }[] = field?.lookup
     ? values.filter((v) => v.list_key === field.lookup && v.is_active).map((v) => ({ id: v.id, label: v.label, value: v.label }))
+    : statusField ? statuses.map((st) => ({ id: st.key, label: st.label, value: st.key }))
+    : cField ? (cField.field_type === 'yes_no' ? [{ id: 'true', label: 'Yes', value: 'true' }, { id: 'false', label: 'No', value: 'false' }]
+      : (cField.lookup_list_key ? values.filter((v) => v.list_key === cField.lookup_list_key && v.is_active).map((v) => v.label) : cField.options).map((o) => ({ id: o, label: o, value: o })))
     : (qField?.options ?? []).map((o) => ({ id: o.value, label: o.label, value: o.value }));
 
   const setAction = (i: number, a: RuleAction) => setR((x) => ({ ...x, actions: x.actions!.map((y, j) => (j === i ? a : y)) }));
 
   const save = async () => {
     if (!r.name?.trim()) return setError('Give the rule a name');
-    if (r.trigger_event === 'field_condition' && (!cfg.field || !cfg.value)) return setError('Choose a field and value for the condition');
+    const noValue = ['empty', 'not_empty'].includes(cfg.operator ?? '');
+    if (r.trigger_event === 'field_condition' && (!cfg.field || (!cfg.value && !noValue))) return setError('Choose a field and value for the condition');
+    if (extra && r.trigger_event !== 'field_condition' && (!cfg.field || (!cfg.value && !noValue))) return setError('Finish the “only when” condition, or untick it');
+    if (r.trigger_event === 'record_overdue' && isFormModule(module) && !cfg.after_hours) return setError('Say how many hours a record can sit in that status');
+    if (!isFormModule(module) && r.approval_chain?.length) return setError('Approval steps only work on form modules');
     if (!r.approval_chain?.length && !r.actions?.length) return setError('Add at least one approval step or alert action');
     if (r.actions?.some((a) => !a.recipients.length)) return setError('Every alert action needs at least one recipient');
     setBusy(true);
@@ -129,17 +240,22 @@ function RuleEditor({ initial, pipelines, values, jobRoles, templates, onClose, 
         </div>
 
         {/* WHEN */}
-        <fieldset className="space-y-4 rounded-xl border-2 border-blue-200 bg-blue-50/40 p-4">
+        <fieldset className="space-y-4 border-2 border-blue-200 bg-blue-50/40 p-4">
           <legend className="px-1 font-display text-lg font-bold uppercase text-blue-900">1 · When</legend>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Module">
-              <Select value={r.module} onChange={(e) => setR({ ...r, module: e.target.value as WorkflowModule, trigger_config: {} })}>
+              <Select value={r.module} onChange={(e) => {
+                const m = e.target.value as WorkflowModule;
+                setR({ ...r, module: m, trigger_event: MODULE_TRIGGERS[m].includes(r.trigger_event!) ? r.trigger_event : 'record_created', trigger_config: {},
+                  approval_chain: isFormModule(m) ? r.approval_chain : [],
+                  actions: r.actions?.map((a) => ({ ...a, recipients: a.recipients.filter((x) => !['submitter', 'assignee', 'creator'].includes(x) || MODULE_RECIPIENTS[m].some((k) => k.key === x)) })) });
+              }}>
                 {MODULES.map((m) => <option key={m} value={m}>{MODULE_LABEL[m]}</option>)}
               </Select>
             </Field>
             <Field label="Trigger event">
               <Select value={r.trigger_event} onChange={(e) => setR({ ...r, trigger_event: e.target.value as WorkflowTrigger, trigger_config: {} })}>
-                {TRIGGERS.map((t) => <option key={t} value={t}>{TRIGGER_LABEL[t]}</option>)}
+                {triggers.map((t) => <option key={t} value={t}>{triggerLabel(module, t)}</option>)}
               </Select>
             </Field>
           </div>
@@ -159,52 +275,7 @@ function RuleEditor({ initial, pipelines, values, jobRoles, templates, onClose, 
               </Field>
             </div>
           )}
-          {r.trigger_event === 'field_condition' && (
-            <div className="grid gap-4 sm:grid-cols-3">
-              <Field label="Field">
-                <Select value={cfg.field ?? ''} onChange={(e) => setCfg({ field: e.target.value || undefined, value: undefined })}>
-                  <option value="">Select…</option>
-                  <optgroup label="Record fields">
-                    {fields.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
-                  </optgroup>
-                  {qFields.length > 0 && (
-                    <optgroup label="Form questions">
-                      {qFields.map((f) => <option key={f.key} value={f.key}>{f.label}</option>)}
-                    </optgroup>
-                  )}
-                </Select>
-              </Field>
-              <Field label="Operator">
-                <Select value={cfg.operator ?? 'eq'} onChange={(e) => setCfg({ operator: e.target.value as typeof cfg.operator })}>
-                  {Object.entries(OPERATOR_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-                </Select>
-              </Field>
-              <Field label="Value" hint={cfg.operator === 'in' ? 'Pick one or more' : undefined}>
-                {fieldValues.length && cfg.operator !== 'in' ? (
-                  <Select value={cfg.value ?? ''} onChange={(e) => setCfg({ value: e.target.value })}>
-                    <option value="">Select…</option>
-                    {fieldValues.map((v) => <option key={v.id} value={v.value}>{v.label}</option>)}
-                  </Select>
-                ) : <Input value={cfg.value ?? ''} onChange={(e) => setCfg({ value: e.target.value })} placeholder={cfg.operator === 'in' ? 'High,Critical' : ''} />}
-              </Field>
-              {fieldValues.length > 0 && cfg.operator === 'in' && (
-                <div className="flex flex-wrap gap-2 sm:col-span-3">
-                  {fieldValues.map((v) => {
-                    const sel = (cfg.value ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-                    const on = sel.includes(v.value);
-                    return (
-                      <button key={v.id} type="button" aria-pressed={on}
-                        onClick={() => setCfg({ value: (on ? sel.filter((x) => x !== v.value) : [...sel, v.value]).join(',') })}
-                        className={clsx('min-h-[40px] rounded-lg border-2 px-3 text-sm font-semibold', on ? 'border-brand-500 bg-brand-500 text-white' : 'border-steel-200 bg-white')}>
-                        {v.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-          {r.trigger_event === 'record_overdue' && (
+          {r.trigger_event === 'record_overdue' && isFormModule(module) && (
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="While in status">
                 <Select value={cfg.status ?? ''} onChange={(e) => setCfg({ status: e.target.value || undefined })}>
@@ -212,36 +283,74 @@ function RuleEditor({ initial, pipelines, values, jobRoles, templates, onClose, 
                   {statuses.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
                 </Select>
               </Field>
-              <Field label="For more than (hours)"><Input type="number" min={1} value={cfg.after_hours ?? ''} onChange={(e) => setCfg({ after_hours: Number(e.target.value) || undefined })} /></Field>
+              <Field label="For more than (hours)"><Input type="number" min={1} value={cfg.after_hours ?? ''} placeholder="24" onChange={(e) => setCfg({ after_hours: Number(e.target.value) || undefined })} /></Field>
             </div>
           )}
-          {r.trigger_event === 'ticket_expiring' && (
-            <Field label="Days before expiry"><Input type="number" min={1} value={cfg.days_before ?? 30} onChange={(e) => setCfg({ days_before: Number(e.target.value) || undefined })} /></Field>
+          {module === 'scaffold' && (r.trigger_event === 'due_soon' || r.trigger_event === 'record_overdue') && (
+            <Field label="Check">
+              <Select value={cfg.applies_to ?? 'inspections'} onChange={(e) => setCfg({ applies_to: e.target.value === 'defects' ? 'defects' : undefined })}>
+                <option value="inspections">Scaffold inspections due</option>
+                <option value="defects">Open defects past their fix-by date</option>
+              </Select>
+            </Field>
+          )}
+          {(r.trigger_event === 'due_soon' || r.trigger_event === 'ticket_expiring') && (
+            <Field label={module === 'training' || r.trigger_event === 'ticket_expiring' ? 'Days before expiry' : 'Days before the due date'}>
+              <Input type="number" min={0} max={365} value={cfg.days ?? cfg.days_before ?? ''} placeholder={r.trigger_event === 'ticket_expiring' ? '30' : '3'}
+                onChange={(e) => setCfg({ days: e.target.value === '' ? undefined : Number(e.target.value), days_before: undefined })} />
+            </Field>
+          )}
+          {r.trigger_event === 'record_overdue' && !isFormModule(module) && module !== 'vehicle' && (
+            <Field label={module === 'training' ? 'Days after expiry' : 'Days past the due date'} hint="0 = the day after it was due">
+              <Input type="number" min={0} max={365} value={cfg.days ?? ''} placeholder="0" onChange={(e) => setCfg({ days: e.target.value === '' ? undefined : Number(e.target.value) })} />
+            </Field>
+          )}
+          {r.trigger_event === 'record_overdue' && module === 'vehicle' && (
+            <Field label="No pre-start by (hour, WA time)" hint="Checked on weekdays for active vehicles that need a daily pre-start.">
+              <Select value={String(cfg.after_hour ?? 10)} onChange={(e) => setCfg({ after_hour: Number(e.target.value) })}>
+                {[6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16].map((h) => <option key={h} value={h}>{h < 12 ? `${h}:00 am` : h === 12 ? '12:00 pm' : `${h - 12}:00 pm`}</option>)}
+              </Select>
+            </Field>
+          )}
+          {scheduled && <p className="text-xs text-steel-600">Checked every hour. Each record alerts once, and again only if its date changes.</p>}
+
+          {r.trigger_event === 'field_condition' ? (
+            <ConditionEditor cfg={cfg} setCfg={setCfg} fields={fields} qFields={qFields} customFields={customFields} fieldValues={fieldValues} />
+          ) : (
+            <div>
+              <Checkbox checked={extra} onChange={(v) => { setExtra(v); if (!v) setCfg({ field: undefined, operator: undefined, value: undefined }); }}
+                label="Only when a field matches" description="Add a condition, e.g. only High priority actions or only one project." />
+              {extra && <div className="mt-3"><ConditionEditor cfg={cfg} setCfg={setCfg} fields={fields} qFields={qFields} customFields={customFields} fieldValues={fieldValues} /></div>}
+            </div>
           )}
         </fieldset>
 
         {/* APPROVAL */}
-        <fieldset className="space-y-3 rounded-xl border-2 border-violet-200 bg-violet-50/40 p-4">
+        {isFormModule(module) && <fieldset className="space-y-3 border-2 border-violet-200 bg-violet-50/40 p-4">
           <legend className="px-1 font-display text-lg font-bold uppercase text-violet-900">2 · Approval chain</legend>
           {!r.approval_chain?.length && <p className="text-sm text-steel-600">No approval required — alerts only.</p>}
           {r.approval_chain?.map((s, i) => (
             <div key={i} className="flex flex-wrap items-end gap-2 rounded-lg bg-white p-3 ring-1 ring-violet-200">
               <span className="mb-2 flex h-8 w-8 items-center justify-center rounded-full bg-violet-600 text-sm font-bold text-white">{i + 1}</span>
-              <div className="min-w-[120px] flex-1">
-                <Field label="Approver role">
-                  <Select value={s.role} onChange={(e) => setR({ ...r, approval_chain: r.approval_chain!.map((x, j) => (j === i ? { ...x, role: e.target.value as AppRole } : x)) })}>
-                    {ROLES.filter((x) => x !== 'worker').map((x) => <option key={x} value={x}>{ROLE_LABEL[x]}</option>)}
+              <div className="min-w-[160px] flex-1">
+                <Field label="Approved by">
+                  <Select value={s.approver === 'line_manager' ? 'line_manager' : s.role}
+                    onChange={(e) => setR({ ...r, approval_chain: r.approval_chain!.map((x, j) => (j !== i ? x
+                      : e.target.value === 'line_manager' ? { ...x, approver: 'line_manager', role: 'project_manager', job_role_id: null }
+                      : { ...x, approver: undefined, role: e.target.value as AppRole })) })}>
+                    <option value="line_manager">Submitter's line manager</option>
+                    {ROLES.filter((x) => x !== 'worker').map((x) => <option key={x} value={x}>Any {ROLE_LABEL[x]}</option>)}
                   </Select>
                 </Field>
               </div>
-              <div className="min-w-[140px] flex-1">
+              {s.approver !== 'line_manager' && <div className="min-w-[140px] flex-1">
                 <Field label="Job role (optional)">
                   <Select value={s.job_role_id ?? ''} onChange={(e) => setR({ ...r, approval_chain: r.approval_chain!.map((x, j) => (j === i ? { ...x, job_role_id: e.target.value || null } : x)) })}>
                     <option value="">Any</option>
                     {jobRoles.filter((j) => j.applies_to.includes('internal')).map((j) => <option key={j.id} value={j.id}>{j.name}</option>)}
                   </Select>
                 </Field>
-              </div>
+              </div>}
               <div className="w-24">
                 <Field label="SLA (hrs)">
                   <Input type="number" min={1} value={s.sla_hours ?? ''} onChange={(e) => setR({ ...r, approval_chain: r.approval_chain!.map((x, j) => (j === i ? { ...x, sla_hours: Number(e.target.value) || null } : x)) })} />
@@ -255,10 +364,10 @@ function RuleEditor({ initial, pipelines, values, jobRoles, templates, onClose, 
             onClick={() => setR({ ...r, approval_chain: [...(r.approval_chain ?? []), { step: (r.approval_chain?.length ?? 0) + 1, role: 'admin', sla_hours: 24 }] })}>
             Add approval step
           </Button>
-        </fieldset>
+        </fieldset>}
 
         {/* ACTIONS */}
-        <fieldset className="space-y-3 rounded-xl border-2 border-brand-200 bg-brand-50/40 p-4">
+        <fieldset className="space-y-3 border-2 border-brand-200 bg-brand-50/40 p-4">
           <legend className="px-1 font-display text-lg font-bold uppercase text-brand-900">3 · Alerts</legend>
           {r.actions?.map((a, i) => {
             const Icon = ACTION_META[a.type].icon;
@@ -267,7 +376,7 @@ function RuleEditor({ initial, pipelines, values, jobRoles, templates, onClose, 
                 <div className="flex items-center gap-2">
                   <Icon className="h-5 w-5 text-brand-600" />
                   <Select aria-label="Alert type" className="!w-auto !py-1.5" value={a.type} onChange={(e) => setAction(i, { ...a, type: e.target.value as ActionType })}>
-                    {(Object.keys(ACTION_META) as ActionType[]).map((t) => <option key={t} value={t}>{ACTION_META[t].label}</option>)}
+                    {(['in_app', 'email'] as ActionType[]).map((t) => <option key={t} value={t}>{ACTION_META[t].label}</option>)}
                   </Select>
                   <Button className="ml-auto" variant="ghost" aria-label="Remove alert" icon={<Trash2 className="h-4 w-4" />}
                     onClick={() => setR({ ...r, actions: r.actions!.filter((_, j) => j !== i) })} />
@@ -275,33 +384,41 @@ function RuleEditor({ initial, pipelines, values, jobRoles, templates, onClose, 
                 <div>
                   <span className="label">Recipients</span>
                   <div className="flex flex-wrap gap-2">
-                    {[...ROLES.map((x) => `role:${x}`), 'submitter'].map((rc) => {
+                    {[...ROLES.map((x) => `role:${x}`), ...COMMON_RECIPIENTS.map((x) => x.key), ...MODULE_RECIPIENTS[module].map((x) => x.key)].map((rc) => {
                       const on = a.recipients.includes(rc);
                       return (
                         <button key={rc} type="button" aria-pressed={on}
                           onClick={() => setAction(i, { ...a, recipients: on ? a.recipients.filter((x) => x !== rc) : [...a.recipients, rc] })}
-                          className={clsx('min-h-[40px] rounded-lg border-2 px-3 text-sm font-semibold', on ? 'border-brand-500 bg-brand-500 text-white' : 'border-steel-200 bg-white')}>
-                          {recipientLabel(rc)}
+                          className={clsx('min-h-[44px] border-2 px-3 text-sm font-semibold', on ? 'border-steel-900 bg-steel-900 text-white' : 'border-steel-200 bg-white')}>
+                          {recipientLabel(rc, module, people)}
                         </button>
                       );
                     })}
-                    {a.recipients.filter((x) => x.startsWith('email:')).map((rc) => (
-                      <span key={rc} className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border-2 border-brand-500 bg-brand-500 px-3 text-sm font-semibold text-white">
-                        {recipientLabel(rc)}
-                        <button type="button" aria-label={`Remove ${rc}`} onClick={() => setAction(i, { ...a, recipients: a.recipients.filter((x) => x !== rc) })}><X className="h-4 w-4" /></button>
+                    {a.recipients.filter((x) => !(x.startsWith('role:') && ROLES.includes(x.slice(5) as AppRole)) && !COMMON_RECIPIENTS.some((k) => k.key === x) && !MODULE_RECIPIENTS[module].some((k) => k.key === x)).map((rc) => (
+                      <span key={rc} className="inline-flex min-h-[44px] items-center gap-1 border-2 border-steel-900 bg-steel-900 px-3 text-sm font-semibold text-white">
+                        {recipientLabel(rc, module, people)}
+                        <button type="button" className="flex h-9 w-9 items-center justify-center" aria-label={`Remove ${recipientLabel(rc, module, people)}`} onClick={() => setAction(i, { ...a, recipients: a.recipients.filter((x) => x !== rc) })}><X className="h-4 w-4" /></button>
                       </span>
                     ))}
                   </div>
+                  <div className="mt-2">
+                    <Select aria-label="Add a named person" value="" onChange={(e) => e.target.value && setAction(i, { ...a, recipients: [...a.recipients, `user:${e.target.value}`] })}>
+                      <option value="">Add a named person…</option>
+                      {people.filter((p) => !a.recipients.includes(`user:${p.id}`)).map((p) => <option key={p.id} value={p.id}>{p.full_name}</option>)}
+                    </Select>
+                  </div>
                   {a.type === 'email' && (
                     <div className="mt-2 flex gap-2">
-                      <Input type="email" placeholder="Add external email (e.g. client rep)" value={customEmail} onChange={(e) => setCustomEmail(e.target.value)} />
+                      <Input type="email" placeholder="Add an outside email (e.g. client rep)" value={customEmail} onChange={(e) => setCustomEmail(e.target.value)} />
                       <Button variant="secondary" disabled={!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(customEmail)}
                         onClick={() => { setAction(i, { ...a, recipients: [...a.recipients, `email:${customEmail.trim()}`] }); setCustomEmail(''); }}>Add</Button>
                     </div>
                   )}
-                  {a.recipients.some((x) => ['role:project_manager', 'role:supervisor'].includes(x)) && <p className="mt-1 text-xs text-steel-500">Project Managers and Supervisors only get alerts for records on their projects (subcontractor leads: their own company's records only).</p>}
+                  {a.recipients.some((x) => ['role:project_manager', 'role:supervisor'].includes(x)) && <p className="mt-1 text-xs text-steel-500">Managers only get alerts for records on their projects (subcontractor Managers: their own company's records only).</p>}
                 </div>
-                <Field label="Message"><Input value={a.message ?? ''} onChange={(e) => setAction(i, { ...a, message: e.target.value })} placeholder="Defaults to rule name" /></Field>
+                <Field label="Message" hint={`Leave blank to use the rule name. You can add details: ${PLACEHOLDERS.map((x) => `{${x}}`).join(' ')} or an extra field's code in braces.`}>
+                  <Input value={a.message ?? ''} onChange={(e) => setAction(i, { ...a, message: e.target.value })} placeholder="e.g. {reference} {title} is due {due_date}" />
+                </Field>
               </div>
             );
           })}
@@ -324,14 +441,17 @@ function RuleEditor({ initial, pipelines, values, jobRoles, templates, onClose, 
 }
 
 // ---------------------------------------------------------------------------
-function RulesTab({ rules, pipelines, onEdit, onToggle, onDelete }: {
-  rules: WorkflowRule[]; pipelines: WorkflowPipeline[]; onEdit: (r: Partial<WorkflowRule>) => void;
+function RulesTab({ rules, pipelines, people, onEdit, onToggle, onDelete }: {
+  rules: WorkflowRule[]; pipelines: WorkflowPipeline[]; people: DirectoryEntry[]; onEdit: (r: Partial<WorkflowRule>) => void;
   onToggle: (r: WorkflowRule, v: boolean) => void; onDelete: (r: WorkflowRule) => void;
 }) {
   const grouped = MODULES.map((m) => ({ m, rules: rules.filter((r) => r.module === m) })).filter((g) => g.rules.length);
   return (
     <div>
-      <div className="mb-4 flex justify-end"><Button icon={<Plus className="h-5 w-5" />} onClick={() => onEdit({})}>New rule</Button></div>
+      <div className="mb-4 flex flex-wrap justify-end gap-2">
+        <RunChecksButton />
+        <Button icon={<Plus className="h-5 w-5" />} onClick={() => onEdit({})}>New rule</Button>
+      </div>
       {!rules.length && <EmptyState icon={<Zap className="h-10 w-10" />} title="No workflow rules" body="Rules route approvals and send alerts when records change." />}
       <div className="space-y-6">
         {grouped.map(({ m, rules }) => (
@@ -353,9 +473,9 @@ function RulesTab({ rules, pipelines, onEdit, onToggle, onDelete }: {
                     </span>
                     {r.approval_chain.map((s) => (
                       <span key={s.step} className="contents">
-                        <ArrowRight className="h-4 w-4 text-steel-400" />
+                        <ArrowRight className="h-4 w-4 text-steel-500" />
                         <span className="inline-flex items-center gap-1.5 rounded-lg bg-violet-50 px-2.5 py-1.5 font-semibold text-violet-900 ring-1 ring-violet-200">
-                          <GitBranch className="h-4 w-4" />Approve: {ROLE_LABEL[s.role]}{s.sla_hours ? ` · ${s.sla_hours}h` : ''}
+                          <GitBranch className="h-4 w-4" />Approve: {s.approver === 'line_manager' ? 'line manager' : ROLE_LABEL[s.role]}{s.sla_hours ? ` · ${s.sla_hours}h` : ''}
                         </span>
                       </span>
                     ))}
@@ -363,9 +483,9 @@ function RulesTab({ rules, pipelines, onEdit, onToggle, onDelete }: {
                       const Icon = ACTION_META[a.type].icon;
                       return (
                         <span key={i} className="contents">
-                          <ArrowRight className="h-4 w-4 text-steel-400" />
+                          <ArrowRight className="h-4 w-4 text-steel-500" />
                           <span className="inline-flex items-center gap-1.5 rounded-lg bg-brand-50 px-2.5 py-1.5 font-semibold text-brand-900 ring-1 ring-brand-200">
-                            <Icon className="h-4 w-4" />{ACTION_META[a.type].label}: {a.recipients.map(recipientLabel).join(', ')}
+                            <Icon className="h-4 w-4" />{ACTION_META[a.type].label}: {a.recipients.map((x) => recipientLabel(x, r.module, people)).join(', ')}
                           </span>
                         </span>
                       );
@@ -374,7 +494,7 @@ function RulesTab({ rules, pipelines, onEdit, onToggle, onDelete }: {
                   <div className="mt-3 flex gap-2 border-t border-steel-100 pt-3">
                     <Button size="sm" variant="secondary" icon={<Pencil className="h-4 w-4" />} onClick={() => onEdit(r)}>Edit</Button>
                     <Button size="sm" variant="ghost" className="!text-red-600" icon={<Trash2 className="h-4 w-4" />} onClick={() => onDelete(r)}>Delete</Button>
-                    <span className="ml-auto self-center text-xs font-semibold text-steel-400">Priority {r.priority}</span>
+                    <span className="ml-auto self-center text-xs font-semibold text-steel-500">Priority {r.priority}</span>
                   </div>
                 </li>
               ))}
@@ -383,6 +503,20 @@ function RulesTab({ rules, pipelines, onEdit, onToggle, onDelete }: {
         ))}
       </div>
     </div>
+  );
+}
+
+function RunChecksButton() {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  return (
+    <Button variant="secondary" icon={<Clock className="h-5 w-5" />} loading={busy} onClick={async () => {
+      setBusy(true);
+      try {
+        const n = await api.runScheduledWorkflows();
+        toast(n ? `${n} alert${n === 1 ? '' : 's'} sent` : 'Nothing due — no alerts sent');
+      } catch (e) { toast(errMsg(e), 'error'); } finally { setBusy(false); }
+    }}>Run due-date checks now</Button>
   );
 }
 
@@ -404,6 +538,7 @@ function PipelinesTab({ pipelines, onSaved }: { pipelines: WorkflowPipeline[]; o
     setBusy(true);
     try {
       await api.savePipeline({ module, statuses });
+      applyStatusLabels(await api.listPipelines());
       toast(`${MODULE_LABEL[module]} pipeline saved`);
       onSaved();
     } catch (e) {
@@ -413,6 +548,7 @@ function PipelinesTab({ pipelines, onSaved }: { pipelines: WorkflowPipeline[]; o
     }
   };
   const original = pipelines.find((p) => p.module === module)?.statuses ?? [];
+  const locked = !!pipelines.find((p) => p.module === module)?.locked;
   const isNew = (k: string) => !original.some((o) => o.key === k);
 
   return (
@@ -438,7 +574,7 @@ function PipelinesTab({ pipelines, onSaved }: { pipelines: WorkflowPipeline[]; o
         <div className="mb-4 flex flex-wrap items-center gap-1.5">
           {statuses.map((s, i) => (
             <span key={i} className="contents">
-              {i > 0 && <ArrowRight className="h-4 w-4 text-steel-400" />}
+              {i > 0 && <ArrowRight className="h-4 w-4 text-steel-500" />}
               <Badge color={s.color}>{s.label || '…'}</Badge>
             </span>
           ))}
@@ -458,18 +594,23 @@ function PipelinesTab({ pipelines, onSaved }: { pipelines: WorkflowPipeline[]; o
                 <input type="color" aria-label="Custom colour" value={s.color} onChange={(e) => set(i, { color: e.target.value })}
                   className="h-11 w-12 cursor-pointer rounded-lg border-2 border-steel-200 bg-white p-1" />
               )}
-              <label className="flex items-center gap-1.5 text-sm font-semibold"><input type="checkbox" className="h-5 w-5 accent-brand-500" checked={s.is_terminal} onChange={(e) => set(i, { is_terminal: e.target.checked })} />Final</label>
+              {locked ? (s.is_terminal && <span className="text-sm font-semibold text-steel-500">Final</span>) : <>
+              <label className="flex min-h-[44px] items-center gap-1.5 text-sm font-semibold"><input type="checkbox" className="h-5 w-5 accent-brand-500" checked={s.is_terminal} onChange={(e) => set(i, { is_terminal: e.target.checked })} />Final</label>
               <div className="flex">
                 <Button variant="ghost" size="sm" aria-label="Move up" disabled={i === 0} icon={<ArrowUp className="h-4 w-4" />} onClick={() => setStatuses((x) => { const n = [...x]; [n[i - 1], n[i]] = [n[i]!, n[i - 1]!]; return n; })} />
                 <Button variant="ghost" size="sm" aria-label="Move down" disabled={i === statuses.length - 1} icon={<ArrowDown className="h-4 w-4" />} onClick={() => setStatuses((x) => { const n = [...x]; [n[i + 1], n[i]] = [n[i]!, n[i + 1]!]; return n; })} />
                 <Button variant="ghost" size="sm" aria-label="Remove status" icon={<Trash2 className="h-4 w-4 text-red-600" />} onClick={() => setStatuses((x) => x.filter((_, j) => j !== i))} />
-              </div>
+              </div></>}
             </li>
           ))}
         </ul>
-        <Button className="mt-3" size="sm" variant="secondary" icon={<Plus className="h-4 w-4" />}
-          onClick={() => setStatuses((x) => [...x, { key: '', label: '', color: 'slate', is_terminal: false }])}>Add status</Button>
-        <p className="mt-4 text-xs text-steel-500">Keys of existing statuses are locked so records and rules that reference them keep working. Rename the label freely.</p>
+        {locked ? (
+          <p className="mt-4 flex items-start gap-2 text-sm text-steel-600"><Lock className="mt-0.5 h-4 w-4 shrink-0" />These statuses are built into how this module works. You can rename and recolour them, but not add, remove or reorder them.</p>
+        ) : <>
+          <Button className="mt-3" size="sm" variant="secondary" icon={<Plus className="h-4 w-4" />}
+            onClick={() => setStatuses((x) => [...x, { key: '', label: '', color: 'slate', is_terminal: false }])}>Add status</Button>
+          <p className="mt-4 text-xs text-steel-500">Keys of existing statuses are locked so records and rules that reference them keep working. Rename the label freely.</p>
+        </>}
       </Card>
     </div>
   );
@@ -587,6 +728,7 @@ function TestTab({ pipelines, values }: { pipelines: WorkflowPipeline[]; values:
   const toast = useToast();
   const statuses = pipelines.find((p) => p.module === module)?.statuses ?? [];
   useEffect(() => { setRecord({}); setOld({}); setResult(null); }, [module, event]);
+  useEffect(() => { if (!MODULE_TRIGGERS[module].includes(event)) setEvent(MODULE_TRIGGERS[module][0]!); }, [module, event]);
 
   const run = async () => {
     setBusy(true);
@@ -600,7 +742,7 @@ function TestTab({ pipelines, values }: { pipelines: WorkflowPipeline[]; values:
         <div className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Module"><Select value={module} onChange={(e) => setModule(e.target.value as WorkflowModule)}>{MODULES.map((m) => <option key={m} value={m}>{MODULE_LABEL[m]}</option>)}</Select></Field>
-            <Field label="Event"><Select value={event} onChange={(e) => setEvent(e.target.value as WorkflowTrigger)}>{TRIGGERS.map((t) => <option key={t} value={t}>{TRIGGER_LABEL[t]}</option>)}</Select></Field>
+            <Field label="Event"><Select value={event} onChange={(e) => setEvent(e.target.value as WorkflowTrigger)}>{MODULE_TRIGGERS[module].map((t) => <option key={t} value={t}>{triggerLabel(module, t)}</option>)}</Select></Field>
           </div>
           {event === 'status_changed' && (
             <div className="grid gap-4 sm:grid-cols-2">
@@ -650,11 +792,13 @@ export default function WorkflowPage() {
   const toast = useToast();
   const confirm = useConfirm();
   const { data, loading, error, reload, setData } = useAsync(async () => {
-    const [rules, pipelines, lists, values, jobRoles, templates] = await Promise.all([
+    const [rules, pipelines, lists, values, jobRoles, templates, people, customAll] = await Promise.all([
       api.listRules(), api.listPipelines(), api.listLookupLists(), api.listLookupValues(), api.listJobRoles(), api.listTemplates(),
+      api.listDirectory(), api.listCustomFields().catch(() => [] as CustomField[]),
     ]);
+    CUSTOM_LABELS = Object.fromEntries(customAll.map((f) => [f.key, f.label]));
     QUESTION_LABELS = Object.fromEntries(templates.flatMap((t) => t.draft_schema.sections.flatMap((sec) => sec.questions.map((q) => [q.id, `${t.name} › ${q.label}`]))));
-    return { rules, pipelines, lists, values, jobRoles, templates };
+    return { rules, pipelines, lists, values, jobRoles, templates, people, customAll };
   }, []);
   const enabled = useMemo(() => data?.rules.filter((r) => r.is_enabled).length ?? 0, [data]);
 
@@ -676,7 +820,7 @@ export default function WorkflowPage() {
   return (
     <div>
       <PageHeader eyebrow="Administration" title="Workflow Settings"
-        subtitle="Configure approval chains, automated alerts, status pipelines and dropdown categories — no code changes required." />
+        subtitle="Set up approvals, alerts, status pipelines and dropdown lists for every module. No code changes needed." />
       <Tabs value={tab} onChange={setTab} tabs={[
         { key: 'rules', label: 'Rules & Alerts', count: enabled },
         { key: 'pipelines', label: 'Status Pipelines' },
@@ -686,16 +830,17 @@ export default function WorkflowPage() {
       {error && <ErrorBanner message={error} onRetry={reload} />}
       {loading && !data ? <Spinner /> : data && (
         <>
-          {tab === 'rules' && <RulesTab rules={data.rules} pipelines={data.pipelines} onEdit={setEditing} onToggle={toggle} onDelete={del} />}
+          {tab === 'rules' && <RulesTab rules={data.rules} pipelines={data.pipelines} people={data.people} onEdit={setEditing} onToggle={toggle} onDelete={del} />}
           {tab === 'pipelines' && <PipelinesTab pipelines={data.pipelines} onSaved={reload} />}
           {tab === 'lists' && <ListsTab lists={data.lists} values={data.values} onChanged={reload} />}
           {tab === 'test' && <TestTab pipelines={data.pipelines} values={data.values} />}
         </>
       )}
       {editing && data && <RuleEditor initial={editing} pipelines={data.pipelines} values={data.values} jobRoles={data.jobRoles} templates={data.templates}
+        people={data.people} customAll={data.customAll}
         onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void reload(); }} />}
       <p className="mt-8 flex items-center gap-2 text-xs text-steel-500"><Workflow className="h-4 w-4" />
-        Rules are evaluated in the database by <code className="rounded bg-steel-200 px-1">run_workflow_rules()</code>, which Phase 2 module triggers call on insert/update. <List className="h-4 w-4" />
+        Rules run in the database whenever a record changes. Due-date and expiry rules are checked every hour. <List className="h-4 w-4" />
       </p>
     </div>
   );

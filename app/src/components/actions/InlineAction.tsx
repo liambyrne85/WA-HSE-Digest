@@ -1,5 +1,7 @@
 import { clsx } from 'clsx';
 import { ListPlus } from 'lucide-react';
+import { useAuth } from '../../contexts/AuthContext';
+import { useTheme } from '../../contexts/ThemeContext';
 import { addDays, perthToday } from '../../lib/labels';
 import { newId } from '../../lib/id';
 import type { ActionPriority, DirectoryEntry, Question } from '../../lib/types';
@@ -23,10 +25,13 @@ export function InlineActionEditor({ q, value, onChange, people, meId }: {
   q: Question; value?: InlineAction; onChange: (v: InlineAction | undefined) => void; people: DirectoryEntry[]; meId?: string;
 }) {
   const v = value;
+  const dueDays = useTheme().settings.action_due_days ?? 7;
+  const canRaise = useAuth().level('action') >= 2;
+  if (!canRaise) return null;
   if (!v?.enabled) {
     return (
       <button type="button" onClick={() => onChange({ id: v?.id ?? newId(), enabled: true, title: v?.title ?? `Fix: ${q.label}`, assignee_id: v?.assignee_id ?? '',
-        due_date: v?.due_date ?? addDays(perthToday(), 7), priority: v?.priority ?? 'medium' })}
+        due_date: v?.due_date ?? addDays(perthToday(), dueDays), priority: v?.priority ?? 'medium' })}
         className="mt-3 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg border-2 border-dashed border-brand-300 bg-brand-50 font-bold text-brand-700">
         <ListPlus className="h-5 w-5" />Raise an action for this (optional)
       </button>

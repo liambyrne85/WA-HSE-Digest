@@ -4,29 +4,30 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CompanyModal, JobRoleModal } from '../../components/people/CompanyAndPositionModals';
 import { currentScaffoldLicence } from '../../components/people/LicencesPanel';
-import { Avatar, Badge, Button, Checkbox, EmptyState, ErrorBanner, Field, Input, Modal, PageHeader, Select, Spinner, Tabs } from '../../components/ui';
+import { Avatar, Badge, Button, Checkbox, Combobox, EmptyState, ErrorBanner, Field, Input, Modal, PageHeader, Select, Spinner, Tabs } from '../../components/ui';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { api } from '../../lib/api';
 import type { PersonInput } from '../../lib/api/types';
 import { ROLES, ROLE_COLOR, ROLE_DESCRIPTION, ROLE_LABEL, daysUntil, perthToday } from '../../lib/labels';
-import type { AppRole, JobRole, Organization, Project } from '../../lib/types';
+import type { AppRole, JobRole, Organization, Profile, Project } from '../../lib/types';
+import { teamOf } from '../../lib/org';
 import { errMsg, useAsync } from '../../lib/useAsync';
 import ImportPeople from './ImportPeople';
 
 type Tab = 'people' | 'companies' | 'positions' | 'import';
 
-export function RolePicker({ value, onChange, internal }: { value: AppRole; onChange: (r: AppRole) => void; internal: boolean }) {
+export function RolePicker({ value, onChange, internal, usersOnly }: { value: AppRole; onChange: (r: AppRole) => void; internal: boolean; usersOnly?: boolean }) {
   return (
-    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="grid gap-2 sm:grid-cols-3">
       {ROLES.map((r) => {
-        const disabled = !internal && (r === 'admin' || r === 'hset');
+        const disabled = (usersOnly && r !== 'worker') || (!internal && r === 'admin');
         return (
           <button key={r} type="button" disabled={disabled} onClick={() => onChange(r)} aria-pressed={value === r}
-            className={clsx('min-h-[64px] rounded-xl border-2 p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-40',
-              value === r ? 'border-brand-500 bg-brand-50' : 'border-steel-200 bg-white hover:border-steel-300')}>
+            className={clsx('min-h-[64px] border-2 p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-40',
+              value === r ? 'border-steel-900 bg-steel-50' : 'border-steel-200 bg-white hover:border-steel-300')}>
             <Badge color={ROLE_COLOR[r]}>{ROLE_LABEL[r]}</Badge>
-            <p className="mt-1.5 text-xs leading-snug text-steel-600">{disabled ? 'Only for people at your own company' : ROLE_DESCRIPTION[r]}</p>
+            <p className="mt-1.5 text-xs leading-snug text-steel-600">{disabled ? (usersOnly ? 'Ask an Administrator' : 'Only for people at your own company') : ROLE_DESCRIPTION[r]}</p>
           </button>
         );
       })}
@@ -41,13 +42,19 @@ export function makeTempPassword() {
 }
 
 // ---------------------------------------------------------------------------
-function AddPersonModal({ orgs, positions, projects, onClose, onDone }: {
-  orgs: Organization[]; positions: JobRole[]; projects: Project[]; onClose: () => void; onDone: (id: string) => void;
+function AddPersonModal({ orgs, positions, projects, people, onClose, onDone }: {
+  orgs: Organization[]; positions: JobRole[]; projects: Project[]; people: Profile[]; onClose: () => void; onDone: (id: string) => void;
 }) {
+  const { isAdmin, profile } = useAuth();
   const internalOrg = orgs.find((o) => o.type === 'internal');
   const [p, setP] = useState<PersonInput>({
     email: '', full_name: '', role: 'worker', organization_id: internalOrg?.id ?? '', start_date: perthToday(), is_scaffold_inspector: false,
+    manager_id: isAdmin ? null : profile?.id ?? null,
   });
+  // Managers add Users into their own reporting line; Administrators can pick anyone.
+  const team = isAdmin ? null : new Set([profile?.id, ...teamOf(people, profile?.id)]);
+  const managerChoices = people.filter((x) => x.is_active && (!team || team.has(x.id)))
+    .map((x) => ({ value: x.id, label: x.full_name, hint: [positions.find((j) => j.id === x.job_role_id)?.name, ROLE_LABEL[x.role]].filter(Boolean).join(' · ') }));
   const [method, setMethod] = useState<'email' | 'password'>('email');
   const [tempPassword, setTempPassword] = useState(makeTempPassword);
   const [busy, setBusy] = useState(false);
@@ -114,7 +121,10 @@ function AddPersonModal({ orgs, positions, projects, onClose, onDone }: {
             {orgs.filter((o) => o.is_active).map((o) => <option key={o.id} value={o.id}>{o.name}{o.type === 'contractor' ? ' (subcontractor)' : ''}</option>)}
           </Select>
         </Field>
-        <div><span className="label">App role</span><RolePicker value={p.role} onChange={(r) => set('role', r)} internal={internal} /></div>
+        <div><span className="label">App role</span><RolePicker value={p.role} onChange={(r) => set('role', r)} internal={internal} usersOnly={!isAdmin} /></div>
+        <Field label="Reports to" hint="Their direct manager. Actions, approvals and wellbeing alerts follow this line.">
+          <Combobox aria-label="Reports to" clearable={isAdmin} placeholder="Choose their manager" value={p.manager_id ?? null} onChange={(v) => set('manager_id', v)} options={managerChoices} />
+        </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Position">
             <Select value={p.job_role_id ?? ''} onChange={(e) => set('job_role_id', e.target.value || null)}>
@@ -129,15 +139,15 @@ function AddPersonModal({ orgs, positions, projects, onClose, onDone }: {
             </Select>
           </Field>
         </div>
-        <Checkbox label="Competent scaffold inspector" description="Can sign off scaffold inspections (also needs a current HRW scaffolding licence)."
-          checked={!!p.is_scaffold_inspector} onChange={(v) => set('is_scaffold_inspector', v)} />
+        {isAdmin && <Checkbox label="Competent scaffold inspector" description="Can sign off scaffold inspections (also needs a current HRW scaffolding licence)."
+          checked={!!p.is_scaffold_inspector} onChange={(v) => set('is_scaffold_inspector', v)} />}
         <div>
           <span className="label">How will they sign in?</span>
           <div className="grid gap-2 sm:grid-cols-2">
             {([['email', 'Email them a link', 'They get an email and set their own password.'],
                ['password', 'Temporary password', 'Account is ready now; you give them the password. They change it at first sign-in.']] as const).map(([k, t, d]) => (
               <button key={k} type="button" aria-pressed={method === k} onClick={() => setMethod(k)}
-                className={clsx('min-h-[64px] rounded-xl border-2 p-3 text-left', method === k ? 'border-brand-500 bg-brand-50' : 'border-steel-200 bg-white')}>
+                className={clsx('min-h-[64px] border-2 p-3 text-left', method === k ? 'border-steel-900 bg-steel-50' : 'border-steel-200 bg-white')}>
                 <span className="block font-bold">{t}</span><span className="block text-xs text-steel-600">{d}</span>
               </button>
             ))}
@@ -153,7 +163,9 @@ function AddPersonModal({ orgs, positions, projects, onClose, onDone }: {
 
 // ---------------------------------------------------------------------------
 export default function PeoplePage() {
-  const { isAdmin, isLeader, isContractor, company } = useAuth();
+  const { isAdmin, isLeader, isContractor, company, level, profile: me } = useAuth();
+  const canAdd = isAdmin || level('people') >= 3;
+  const [managerFilter, setManagerFilter] = useState<string | null>(null);
   const nav = useNavigate();
   const [params, setParams] = useSearchParams();
   const [tab, setTab] = useState<Tab>((params.get('tab') as Tab) || 'people');
@@ -195,22 +207,24 @@ export default function PeoplePage() {
     if (orgFilter && p.organization_id !== orgFilter) return false;
     if (projectFilter && !openMembers(p.id).some((m) => m.project_id === projectFilter)) return false;
     if (licenceFilter === 'attention' && !attentionFor(p.id).length) return false;
+    if (managerFilter && p.manager_id !== managerFilter) return false;
     if (licenceFilter === 'inspectors' && !(p.is_scaffold_inspector && currentScaffoldLicence(ticketsFor(p.id)))) return false;
     const s = q.trim().toLowerCase();
     return !s || [p.full_name, p.email, p.employee_number ?? '', orgName(p.organization_id), position(p.job_role_id) ?? ''].some((x) => x.toLowerCase().includes(s));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [data, q, roleFilter, orgFilter, projectFilter, status, licenceFilter]);
+  }), [data, q, roleFilter, orgFilter, projectFilter, status, licenceFilter, managerFilter]);
 
-  const title = isAdmin ? 'People' : isLeader ? 'People' : 'My Team';
-  const subtitle = isAdmin ? 'Add, edit and deactivate people; assign roles, positions and projects.'
-    : isLeader ? 'Everyone in the business. Only Admins can change roles and assignments.'
-    : isContractor ? `${company?.name ?? 'Your company'}'s people on your projects.` : 'Everyone on your projects.';
+  const title = isAdmin || isLeader ? 'People Directory' : 'My Team';
+  const subtitle = isAdmin ? 'Add, edit and deactivate people; set roles, reporting lines, positions and projects.'
+    : isLeader ? 'Everyone in the business. Only Administrators change roles and access.'
+    : isContractor ? `${company?.name ?? 'Your company'}'s people on your projects.` : 'Your reporting line and the people on your projects. You can add Users to your team.';
+  const managerName = (id: string | null | undefined) => (id ? data?.people.find((x) => x.id === id)?.full_name : null);
 
   return (
     <div>
-      <PageHeader eyebrow={isAdmin ? 'Administration' : 'People'} title={title} subtitle={subtitle}
-        actions={isAdmin && <>
-          <Button variant="secondary" icon={<FileUp className="h-5 w-5" />} onClick={() => setTab('import')}>Import CSV</Button>
+      <PageHeader eyebrow="People" title={title} subtitle={subtitle}
+        actions={canAdd && <>
+          {isAdmin && <Button variant="secondary" icon={<FileUp className="h-5 w-5" />} onClick={() => setTab('import')}>Import CSV</Button>}
           <Button icon={<UserPlus className="h-5 w-5" />} onClick={() => setAdding(true)}>Add person</Button>
         </>} />
 
@@ -228,9 +242,9 @@ export default function PeoplePage() {
         <>
           {tab === 'people' && (
             <>
-              <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
+              <div className="mb-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
                 <div className="relative sm:col-span-2">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-steel-400" />
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-steel-500" />
                   <Input aria-label="Search people" className="pl-10" placeholder="Name, email, employee ID" value={q} onChange={(e) => setQ(e.target.value)} />
                 </div>
                 <Select aria-label="Role" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value as AppRole | '')}>
@@ -245,6 +259,8 @@ export default function PeoplePage() {
                   <option value="">All projects</option>
                   {data.projects.map((p) => <option key={p.id} value={p.id}>{p.code ? `${p.code} – ` : ''}{p.name}</option>)}
                 </Select>
+                <Combobox aria-label="Reports to" clearable placeholder="Any manager" value={managerFilter} onChange={setManagerFilter}
+                  options={data.people.filter((x) => data.people.some((y) => y.manager_id === x.id)).map((x) => ({ value: x.id, label: x.full_name, hint: x.id === me?.id ? 'You' : undefined }))} />
                 <Select aria-label="Licences" value={licenceFilter} onChange={(e) => setLicenceFilter(e.target.value as typeof licenceFilter)}>
                   <option value="">All licences</option>
                   <option value="attention">Expired / expiring ≤30 days</option>
@@ -255,7 +271,7 @@ export default function PeoplePage() {
                 <div className="mb-3 flex gap-2">
                   {(['active', 'inactive', 'all'] as const).map((k) => (
                     <button key={k} onClick={() => setStatus(k)} aria-pressed={status === k}
-                      className={clsx('min-h-[40px] rounded-full border-2 px-4 text-sm font-semibold capitalize', status === k ? 'border-steel-900 bg-steel-900 text-white' : 'border-steel-200 bg-white')}>
+                      className={clsx('min-h-[44px] border-2 px-4 text-sm font-semibold capitalize', status === k ? 'border-steel-900 bg-steel-900 text-white' : 'border-steel-200 bg-white')}>
                       {k}
                     </button>
                   ))}
@@ -280,7 +296,7 @@ export default function PeoplePage() {
                               {insp && <span className="inline-flex items-center gap-1 rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-bold uppercase text-emerald-800"><ShieldCheck className="h-3.5 w-3.5" />Inspector</span>}
                             </p>
                             <p className="truncate text-sm text-steel-600">
-                              {[position(p.job_role_id), orgName(p.organization_id), projs.map((m) => `${projectName(m.project_id)}${m.is_primary ? '★' : ''}`).join(', ')].filter(Boolean).join(' · ')}
+                              {[position(p.job_role_id), orgName(p.organization_id), managerName(p.manager_id) && `reports to ${managerName(p.manager_id)}`, projs.map((m) => `${projectName(m.project_id)}${m.is_primary ? '★' : ''}`).join(', ')].filter(Boolean).join(' · ')}
                             </p>
                             {att.length > 0 && (
                               <p className={clsx('mt-0.5 flex items-center gap-1 text-xs font-bold', expired ? 'text-red-700' : 'text-amber-700')}>
@@ -288,7 +304,7 @@ export default function PeoplePage() {
                               </p>
                             )}
                           </div>
-                          <ArrowRight className="h-5 w-5 shrink-0 text-steel-400" />
+                          <ArrowRight className="h-5 w-5 shrink-0 text-steel-500" />
                         </Link>
                       </li>
                     );
@@ -335,7 +351,7 @@ export default function PeoplePage() {
                   const n = data.people.filter((p) => p.job_role_id === j.id && p.is_active).length;
                   return (
                     <li key={j.id} className={clsx('flex min-h-[64px] items-center gap-3 px-4 py-2', !j.is_active && 'opacity-50')}>
-                      <HardHat className="h-5 w-5 shrink-0 text-steel-400" />
+                      <HardHat className="h-5 w-5 shrink-0 text-steel-500" />
                       <div className="min-w-0 flex-1">
                         <p className="font-bold">{j.name}{!j.is_active && ' (inactive)'}</p>
                         <p className="text-xs text-steel-500">{[j.classification, `${n} ${n === 1 ? 'person' : 'people'}`, rate?.charge_rate != null ? `$${Number(rate.charge_rate).toFixed(2)}/h charge` : null].filter(Boolean).join(' · ')}</p>
@@ -353,7 +369,7 @@ export default function PeoplePage() {
               onDone={() => { void reload(); setTab('people'); }} />
           )}
 
-          {adding && <AddPersonModal orgs={data.orgs} positions={data.positions} projects={data.projects}
+          {adding && <AddPersonModal orgs={data.orgs} positions={data.positions} projects={data.projects} people={data.people}
             onClose={() => setAdding(false)} onDone={(id) => { setAdding(false); nav(`/people/${id}`); }} />}
           {editOrg && <CompanyModal initial={editOrg} onClose={() => setEditOrg(null)} onSaved={() => { setEditOrg(null); void reload(); }} />}
           {editJob && <JobRoleModal initial={editJob} rate={data.rates.find((r) => r.job_role_id === editJob.id)}

@@ -1,10 +1,13 @@
 import { KeyRound, Mail, RotateCcw, UserPlus } from 'lucide-react';
-import { BrandLockup } from '../components/layout/BrandMark';
+import { AppLockup, ContactLine, LEGAL_LINE } from '../components/layout/BrandMark';
 import { useState } from 'react';
 import { Badge, Button, Field, Input } from '../components/ui';
 import { api } from '../lib/api';
 import { ROLE_COLOR, ROLE_LABEL } from '../lib/labels';
 import { errMsg } from '../lib/useAsync';
+
+/** The BCS GRIT values, word for word from the brand kit. */
+const GRIT = [['G', 'et it done right'], ['R', 'espect the risk'], ['I', 'ntegrity in action'], ['T', 'ake care']] as const;
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -47,27 +50,26 @@ export default function LoginPage() {
     <div className="flex min-h-screen flex-col lg:flex-row">
       {/* Hero */}
       <div className="relative flex flex-col justify-between overflow-hidden bg-steel-900 px-6 py-8 text-white lg:w-[46%] lg:px-12 lg:py-12">
-        <div className="pointer-events-none absolute inset-0 opacity-[0.07]"
-          style={{ backgroundImage: 'repeating-linear-gradient(-45deg, #f5b81a 0 18px, transparent 18px 36px)' }} />
         <div className="relative">
-          <BrandLockup size="lg" />
+          <AppLockup size="lg" />
         </div>
         <div className="relative mt-8 lg:mt-0">
-          <h1 className="text-4xl font-bold uppercase leading-[0.95] sm:text-5xl lg:text-6xl">
-            Operations.<br />HSEQ.<br /><span className="text-hivis-500">Workforce.</span>
+          <span className="bcs-rule" aria-hidden="true" />
+          <h1 className="text-3xl leading-[1.1] text-white sm:text-4xl">
+            {GRIT.map(([first, rest]) => <span key={first} className="block"><span className="text-hivis-500">{first}</span>{rest}</span>)}
           </h1>
           <p className="mt-4 max-w-md text-steel-300">
-            One place for your crews, contractors, sites, safety records and plant — built for the field, from the ute to the office.
+            Scaffolders, riggers, doggers, crane operators and site leaders on WA resources and construction sites. Crews, safety records, scaffolds and plant in one app.
           </p>
         </div>
-        <p className="relative mt-8 hidden text-xs font-semibold uppercase tracking-widest text-steel-500 lg:block">Phase 1 · Foundation</p>
+        <div className="relative mt-8 hidden text-xs text-steel-300 lg:block"><p>{LEGAL_LINE}</p><ContactLine className="mt-1" /></div>
       </div>
 
       {/* Form */}
       <div className="flex flex-1 items-start justify-center bg-steel-100 px-4 py-8 lg:items-center">
         <div className="w-full max-w-md">
           <div className="card p-6">
-            <h2 className="text-3xl font-bold uppercase">{mode === 'reset' ? 'Reset password' : mode === 'signup' ? 'Create account' : 'Sign in'}</h2>
+            <h2 className="text-3xl">{mode === 'reset' ? 'Reset password' : mode === 'signup' ? 'Create account' : 'Sign in'}</h2>
             <p className="mb-5 mt-1 text-sm text-steel-600">
               {mode === 'reset' ? "We'll email you a link to set a new password."
                 : mode === 'signup' ? 'The first account created becomes the Leader. Anyone else should use the invitation they were sent; accounts created here wait for a Leader to activate them.'
@@ -111,7 +113,7 @@ export default function LoginPage() {
           {demo && api.demoAccounts && (
             <div className="card mt-4 p-5">
               <div className="mb-3 flex items-center justify-between">
-                <h3 className="text-xl font-bold uppercase">Demo accounts</h3>
+                <h3 className="text-xl">Demo accounts</h3>
                 <Badge color="amber">Sample data</Badge>
               </div>
               <p className="mb-3 text-sm text-steel-600">
@@ -136,6 +138,7 @@ export default function LoginPage() {
               </button>
             </div>
           )}
+          <div className="mt-6 text-center text-xs text-steel-500 lg:hidden"><p>{LEGAL_LINE}</p><ContactLine className="mt-1" /></div>
         </div>
       </div>
     </div>

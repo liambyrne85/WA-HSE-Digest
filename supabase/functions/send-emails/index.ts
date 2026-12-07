@@ -25,13 +25,15 @@ Deno.serve(async (req) => {
   if (allowed !== true) return json(401, { error: "Not allowed" });
 
   const key = Deno.env.get("RESEND_API_KEY");
-  const { data: settings } = await sb.from("app_settings").select("company_name, email_from, app_url, primary_color").eq("id", 1).single();
+  const { data: settings } = await sb.from("app_settings").select("company_name, email_from, app_url").eq("id", 1).single();
   const from = (settings?.email_from as string | null) || Deno.env.get("EMAIL_FROM");
   // Not set up yet: leave everything queued so nothing is lost.
   if (!key || !from) return json(503, { error: "Email not configured (RESEND_API_KEY and the sender address)" });
 
-  const company = (settings?.company_name as string | null) || "Safety";
-  const colour = (settings?.primary_color as string | null) || "#2047c6";
+  const company = (settings?.company_name as string | null) || "BCS GRIT";
+  // BCS brand kit: Graphite text and button, one thin Signal Orange rule, square corners, Archivo with Arial fallback.
+  const GRAPHITE = "#1B1F24", STEEL = "#5F6873", ORANGE = "#FF5F1F", LINE = "#DADDE1";
+  const LEGAL = "Byrne Contracting Services Pty Ltd (BCS) · ACN 704 309 517 · Western Australia";
   const appUrl = ((settings?.app_url as string | null) || "").replace(/\/$/, "");
 
   const { data: rows, error } = await sb.rpc("claim_queued_emails", { p_limit: 25 });
@@ -47,11 +49,12 @@ Deno.serve(async (req) => {
     const link = typeof r.payload?.link === "string" && appUrl ? `${appUrl}${r.payload.link}` : null;
     const subject = r.subject || `${company} notification`;
     const text = `${r.body ?? ""}${link ? `\n\nOpen in the app: ${link}` : ""}\n\n— ${company}`;
-    const html = `<div style="font-family:Arial,sans-serif;font-size:15px;color:#111;max-width:560px">
-      <p style="font-size:18px;font-weight:bold;margin:0 0 12px">${esc(subject)}</p>
+    const html = `<div style="font-family:Archivo,Arial,'Helvetica Neue',Helvetica,sans-serif;font-size:16px;line-height:1.55;color:${GRAPHITE};max-width:560px">
+      <div style="width:48px;height:4px;background:${ORANGE};margin:0 0 16px"></div>
+      <p style="font-family:'Archivo Black','Arial Black',Arial,sans-serif;font-size:20px;line-height:1.2;text-transform:uppercase;margin:0 0 12px">${esc(subject)}</p>
       <p style="margin:0 0 20px;white-space:pre-wrap">${esc(r.body ?? "")}</p>
-      ${link ? `<p><a href="${esc(link)}" style="display:inline-block;background:${esc(colour)};color:#fff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold">Open in the app</a></p>` : ""}
-      <p style="color:#666;font-size:12px;margin-top:28px">${esc(company)} · sent automatically, please don't reply.</p></div>`;
+      ${link ? `<p style="margin:0 0 8px"><a href="${esc(link)}" style="display:inline-block;background:${GRAPHITE};color:#FFFFFF;text-decoration:none;padding:13px 24px;border-radius:0;font-weight:bold;font-size:14px;letter-spacing:0.06em;text-transform:uppercase">Open in the app</a></p>` : ""}
+      <p style="color:${STEEL};font-size:12px;margin-top:28px;padding-top:12px;border-top:1px solid ${LINE}">Sent automatically by ${esc(company)}. Replies aren't read.<br>${LEGAL}<br>0429 173 637 · <a href="https://byrnecontracting.com.au" style="color:${STEEL}">byrnecontracting.com.au</a></p></div>`;
     try {
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST",

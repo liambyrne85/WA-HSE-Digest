@@ -2,12 +2,14 @@ import { clsx } from 'clsx';
 import { ArrowRight, CheckSquare } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { EmptyState, ErrorBanner, PageHeader, Spinner } from '../components/ui';
+import { useAuth } from '../contexts/AuthContext';
 import { api } from '../lib/api';
 import { MODULE_LABEL, ROLE_LABEL, formatDateTime } from '../lib/labels';
 import { useAsync } from '../lib/useAsync';
 import { RecordChips, StatusBadge } from './ModulePage';
 
 export default function ApprovalsPage() {
+  const { moduleLabel } = useAuth();
   const { data, loading, error, reload } = useAsync(async () => {
     const [items, pipelines, projects] = await Promise.all([api.listMyPendingApprovals(), api.listPipelines(), api.listProjects()]);
     return { items, pipelines, projects };
@@ -15,7 +17,7 @@ export default function ApprovalsPage() {
   const now = Date.now();
   return (
     <div>
-      <PageHeader eyebrow="Workflow" title="Approvals" subtitle="Records waiting for your decision, oldest due date first." />
+      <PageHeader eyebrow="Workflow" title={moduleLabel('approvals')} subtitle="Records waiting for your decision, oldest due date first." />
       {error && <ErrorBanner message={error} onRetry={reload} />}
       {loading && !data ? <Spinner /> : !data?.items.length ? (
         <EmptyState icon={<CheckSquare className="h-10 w-10" />} title="All caught up" body="Nothing is waiting for your approval." />
@@ -40,7 +42,7 @@ export default function ApprovalsPage() {
                       {a.due_at && <span className={clsx(overdue && 'font-bold text-red-600')}> · {overdue ? 'Overdue since' : 'Due'} {formatDateTime(a.due_at)}</span>}
                     </p>
                   </div>
-                  <ArrowRight className="h-5 w-5 shrink-0 text-steel-400" />
+                  <ArrowRight className="h-5 w-5 shrink-0 text-steel-500" />
                 </Link>
               </li>
             );

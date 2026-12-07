@@ -1,5 +1,7 @@
 // Domain types mirroring supabase/migrations/*.sql
 
+/** The app offers three: worker = User, project_manager = Manager, admin = Administrator.
+ *  hset and supervisor remain in the database for older data and map to Manager. */
 export type AppRole = 'admin' | 'hset' | 'project_manager' | 'supervisor' | 'worker';
 export type OrgType = 'internal' | 'contractor';
 export type ProjectStatus = 'planning' | 'active' | 'on_hold' | 'completed' | 'closed';
@@ -8,11 +10,59 @@ export type TemplateCategory =
   | 'daily_field_report' | 'timesheet' | 'training' | 'field_leadership';
 export type TemplateStatus = 'draft' | 'published' | 'archived';
 export type InvitationStatus = 'pending' | 'accepted' | 'revoked' | 'expired';
-export type WorkflowModule =
+/** Form-based modules (records made from templates). */
+export type FormModule =
   | 'safety_event' | 'daily_field_report' | 'plant_prestart' | 'audit'
-  | 'risk_assessment' | 'timesheet' | 'training' | 'field_leadership';
+  | 'risk_assessment' | 'timesheet' | 'field_leadership';
+export type WorkflowModule = FormModule | 'training' | 'investigation' | 'action' | 'vehicle' | 'scaffold';
 export type WorkflowTrigger =
-  | 'record_created' | 'status_changed' | 'field_condition' | 'record_overdue' | 'ticket_expiring';
+  | 'record_created' | 'status_changed' | 'field_condition' | 'record_overdue' | 'due_soon' | 'ticket_expiring';
+
+// ---- Customisation ----------------------------------------------------------
+/** Every switchable module (workflow modules plus menu-only ones). */
+export type ModuleKey = WorkflowModule | 'people' | 'projects' | 'approvals' | 'wellbeing' | 'development';
+/** 0 no access · 1 view · 2 contribute · 3 manage (own projects) · 4 full (all projects) */
+export type AccessLevel = 0 | 1 | 2 | 3 | 4;
+export type ModuleLevels = Partial<Record<ModuleKey, AccessLevel>>;
+
+export interface AppModule {
+  key: ModuleKey;
+  label: string;
+  description: string | null;
+  enabled: boolean;
+  show_in_menu: boolean;
+  sort_order: number;
+}
+
+export interface AccessProfile {
+  id: string;
+  name: string;
+  description: string | null;
+  /** set on the editable default profile for a role */
+  base_role: AppRole | null;
+  levels: ModuleLevels;
+  archived_at: string | null;
+}
+
+export type CustomEntity = 'person' | 'project' | 'vehicle' | 'action' | 'investigation' | 'scaffold';
+export type CustomFieldType = 'text' | 'long_text' | 'number' | 'date' | 'yes_no' | 'select' | 'multi_select' | 'email' | 'phone' | 'url';
+export interface CustomField {
+  id: string;
+  entity: CustomEntity;
+  /** stable code the value is stored under; never changes */
+  key: string;
+  label: string;
+  field_type: CustomFieldType;
+  options: string[];
+  lookup_list_key: string | null;
+  required: boolean;
+  help_text: string | null;
+  /** people only: the person can fill this in themselves */
+  self_editable: boolean;
+  sort_order: number;
+  archived_at: string | null;
+}
+export type CustomValues = Record<string, string | number | boolean | string[] | null>;
 
 export interface Organization {
   id: string;
@@ -58,7 +108,12 @@ export interface Profile {
   start_date: string | null;
   is_scaffold_inspector: boolean;
   is_active: boolean;
+  access_profile_id?: string | null;
+  access_overrides?: ModuleLevels;
+  custom?: CustomValues;
   last_seen_at?: string | null;
+  /** direct manager (org chart) */
+  manager_id?: string | null;
   created_at: string;
 }
 
@@ -112,6 +167,7 @@ export interface Project {
   scaffold_inspection_days?: number;
   /** contractor organisations engaged on this project */
   organization_ids?: string[];
+  custom?: CustomValues;
 }
 
 export interface LookupList {
@@ -135,7 +191,8 @@ export interface LookupValue {
 
 // ---- Dynamic forms --------------------------------------------------------
 export type QuestionType =
-  | 'pass_fail_na' | 'yes_no' | 'text' | 'number' | 'dropdown' | 'photo' | 'signature' | 'table' | 'date' | 'datetime';
+  | 'pass_fail_na' | 'yes_no' | 'text' | 'number' | 'dropdown' | 'photo' | 'signature' | 'table' | 'date' | 'datetime'
+  | 'person' | 'asset';
 
 export interface TableColumn {
   id: string;
@@ -167,6 +224,10 @@ export interface Question {
   columns?: TableColumn[];
   /** expose the answer to workflow rules under this name (e.g. severity, total_hours) */
   fieldKey?: string;
+  /** person / asset: pick more than one */
+  multiple?: boolean;
+  /** asset questions: only items in this category */
+  assetCategory?: AssetCategory;
 }
 
 export interface Section {
@@ -184,6 +245,12 @@ export interface TemplateSchema {
     criticalFailStatus?: string;
     /** pre-starts: the record must be linked to a vehicle from the register */
     requireVehicle?: boolean;
+    /** which kind of form this is, for launchers and registers */
+    kind?: FormKind;
+    /** pre-starts: the plant category the form is for */
+    assetCategory?: AssetCategory;
+    /** CCVs: the critical risk code (BCS-CR-01 … 08) */
+    criticalRisk?: string;
   };
   sections: Section[];
 }
@@ -227,12 +294,16 @@ export interface PipelineStatus {
 export interface WorkflowPipeline {
   module: WorkflowModule;
   statuses: PipelineStatus[];
+  /** built-in statuses: labels and colours can change, keys can't */
+  locked?: boolean;
   updated_at?: string;
 }
 
 export interface ApprovalStep {
   step: number;
   role: AppRole;
+  /** 'line_manager': the step goes to the submitter's direct manager (falls back to the role) */
+  approver?: 'role' | 'line_manager';
   job_role_id?: string | null;
   sla_hours?: number | null;
 }
@@ -249,11 +320,17 @@ export interface TriggerConfig {
   to_status?: string;
   from_status?: string;
   field?: string;
-  operator?: 'eq' | 'neq' | 'in' | 'contains' | 'gt' | 'gte' | 'lt' | 'lte';
+  operator?: 'eq' | 'neq' | 'in' | 'contains' | 'gt' | 'gte' | 'lt' | 'lte' | 'empty' | 'not_empty';
   value?: string;
   after_hours?: number;
   status?: string;
   days_before?: number;
+  /** due soon / overdue / expiring: how many days */
+  days?: number;
+  /** scaffold rules: inspections (default) or open defects; plant rules: compliance dates */
+  applies_to?: 'inspections' | 'defects' | 'compliance';
+  /** vehicles overdue: hour of the day (WA time) a pre-start should be done by */
+  after_hour?: number;
 }
 
 export interface WorkflowRule {
@@ -321,8 +398,38 @@ export interface RecordRow {
   archived_at?: string | null;
 }
 
+export type FormKind = 'incident' | 'hazard' | 'ccv' | 'inspection' | 'prestart' | 'worklog';
+export type AssetCategory = 'mobile_plant' | 'vehicle' | 'ladder' | 'electrical';
+export interface ComplianceItem {
+  /** registration, service, inspection, test_tag, rcd_test, … */
+  kind: string;
+  label: string;
+  /** YYYY-MM-DD */
+  due_date: string | null;
+  last_done?: string | null;
+}
+export interface AssetService {
+  id: string;
+  vehicle_id: string;
+  kind: 'service' | 'repair' | 'inspection' | 'test_tag';
+  service_date: string;
+  next_due: string | null;
+  result: 'pass' | 'fail' | null;
+  provider: string | null;
+  reference: string | null;
+  notes: string | null;
+  files: string[];
+  created_by: string | null;
+  created_at: string;
+}
+
+/** Plant & Equipment register (table: vehicles). */
 export interface Vehicle {
   id: string;
+  category: AssetCategory;
+  make_model?: string | null;
+  serial_number?: string | null;
+  compliance: ComplianceItem[];
   fleet_number: string;
   rego: string | null;
   vehicle_type: string | null;
@@ -337,6 +444,7 @@ export interface Vehicle {
   notes: string | null;
   archived_at: string | null;
   created_at: string;
+  custom?: CustomValues;
 }
 
 export type InvestigationStatus = 'open' | 'in_progress' | 'review' | 'closed';
@@ -365,6 +473,7 @@ export interface Investigation {
   opened_at: string;
   closed_at: string | null;
   created_at: string;
+  custom?: CustomValues;
 }
 
 export interface LeadershipTarget {
@@ -379,6 +488,8 @@ export interface RecordApproval {
   rule_id: string | null;
   step: number;
   approver_role: AppRole;
+  /** set when the step goes to one person (the submitter's line manager) */
+  approver_id?: string | null;
   job_role_id: string | null;
   status: 'waiting' | 'pending' | 'approved' | 'rejected' | 'cancelled';
   due_at: string | null;
@@ -404,6 +515,9 @@ export interface DirectoryEntry {
   full_name: string;
   role: AppRole;
   organization_id: string;
+  job_role_id?: string | null;
+  is_active?: boolean;
+  manager_id?: string | null;
 }
 
 export interface AppSettings {
@@ -423,6 +537,13 @@ export interface AppSettings {
   tag_custom_height_mm?: number | null;
   /** minimum scaffolding licence class to sign off an inspection */
   scaffold_min_licence?: LicenceClass;
+  /** Home screen tiles per role (tile keys, in order); missing role = built-in default */
+  home_tiles?: Partial<Record<AppRole, string[]>>;
+  /** menu items (paths) an Admin added to the Users' short menu */
+  worker_menu?: string[];
+  action_due_days?: number;
+  investigation_due_days?: number;
+  defect_due_days?: number;
 }
 
 // ---- Scaffolds (Stage 3) -----------------------------------------------------
@@ -463,6 +584,7 @@ export interface Scaffold {
   notes: string | null;
   archived_at: string | null;
   created_at: string;
+  custom?: CustomValues;
 }
 
 export interface ChecklistItem { id: string; label: string; help?: string }
@@ -541,6 +663,10 @@ export interface Action {
   reference: string | null;
   submission_id: string | null;
   investigation_id: string | null;
+  /** raised against a plant item or scaffold */
+  vehicle_id?: string | null;
+  scaffold_id?: string | null;
+  /** form module, 'investigation', 'general', 'vehicle' or 'scaffold' */
   source_module: string | null;
   source_reference: string | null;
   project_id: string | null;
@@ -561,9 +687,12 @@ export interface Action {
   raised_by: string;
   created_at: string;
   updated_at?: string;
+  custom?: CustomValues;
 }
-export type ActionInput = Pick<Action, 'title' | 'description' | 'priority' | 'assignee_id' | 'due_date'>
-  & { id?: string; submission_id?: string | null; investigation_id?: string | null };
+export type ActionInput = Pick<Action, 'title' | 'description' | 'priority' | 'assignee_id' | 'due_date' | 'custom'>
+  & { id?: string; submission_id?: string | null; investigation_id?: string | null;
+      /** standalone actions: the project (optional) or the asset it is about */
+      project_id?: string | null; vehicle_id?: string | null; scaffold_id?: string | null };
 export interface ActionCloseInput { id: string; close_comment: string; close_evidence: string[] }
 
 // ---- Public QR page (Stage 4) ------------------------------------------------
@@ -599,4 +728,268 @@ export interface TagPrint {
   copies: number;
   printed_by: string;
   printed_at: string;
+}
+
+// ---- Wellbeing ---------------------------------------------------------------
+export type FatigueResult = 'green' | 'amber' | 'red';
+export type Sleep24 = 'lt5' | '5to7' | '7plus';
+export type Sleep48 = 'lt12' | '12plus';
+/** Daily fatigue check (D1 to D6). Answers are private to the person; the result is worked out by the database. */
+export interface WellbeingCheckin {
+  id: string;
+  profile_id: string;
+  checkin_date: string;
+  /** false when the result is red */
+  fit_for_work: boolean;
+  /** D1 sleep in the last 24 hours */
+  sleep_24h: Sleep24 | null;
+  /** D2 sleep in the last 48 hours */
+  sleep_48h: Sleep48 | null;
+  /** D3 Samn-Perelli: 1 fully alert … 7 completely exhausted */
+  alertness: number | null;
+  /** D4 awake longer by the end of the shift than slept in the last 48 hours */
+  awake_longer: boolean | null;
+  /** D5 anything else affecting the ability to work safely */
+  other_factor: boolean | null;
+  /** D6 amber or red only: up to 3 */
+  causes: string[];
+  result: FatigueResult;
+  /** earlier quick check-in (before the fatigue check) */
+  fatigue?: number | null;
+  workload?: number | null;
+  mood?: number | null;
+  sleep_hours?: number | null;
+  note: string | null;
+  project_id: string | null;
+  created_at: string;
+}
+export type WellbeingCheckinInput = Pick<WellbeingCheckin, 'sleep_24h' | 'sleep_48h' | 'alertness' | 'awake_longer' | 'other_factor' | 'causes'>;
+
+/** Monthly wellbeing survey (M1 to M11). Anonymous: no name is sent with the answers. */
+export interface WellbeingSurveyInput {
+  /** M1: a work area, or null for "Prefer not to say" */
+  area: string | null;
+  work_patterns: string[];
+  /** M3 a to j: 1 strongly disagree … 5 strongly agree */
+  m3: number[];
+  harms: string[];
+  /** M5, M6: 1 never … 5 almost always */
+  stress: number;
+  drained: number;
+  /** M7: 1 excellent … 5 poor */
+  health: number;
+  support_areas: string[];
+  knows_support: 'yes' | 'not_sure' | 'no';
+  one_change: string | null;
+  anything_else: string | null;
+}
+export type Counts = Record<string, number>;
+/** Survey results for Admin: counts only, nothing for a group under 5 responses. */
+export interface WellbeingSurveyResults {
+  month: string;
+  total: number;
+  /** work areas with 5 or more responses */
+  areas: { area: string; responses: number }[];
+  /** responses from smaller areas, counted only in the whole-company figures */
+  merged: number;
+  group: string;
+  responses: number;
+  hidden: boolean;
+  months: { month: string; responses: number }[];
+  work_patterns?: Counts;
+  m3?: Counts[];
+  harms?: Counts;
+  stress?: Counts;
+  drained?: Counts;
+  health?: Counts;
+  support_areas?: Counts;
+  knows_support?: Counts;
+  comments?: string[];
+  other?: string[];
+}
+export interface WellbeingResource {
+  id: string;
+  kind: 'support' | 'pack' | 'session';
+  title: string;
+  summary: string | null;
+  phone: string | null;
+  url: string | null;
+  file_path: string | null;
+  /** monthly packs: first day of the month */
+  month: string | null;
+  /** sessions */
+  starts_at: string | null;
+  location: string | null;
+  dial_in: string | null;
+  is_crisis: boolean;
+  sort_order: number;
+  archived_at: string | null;
+  created_at: string;
+  /** packs: topic, intro, tips, videos; sessions: online or in person, host, cost */
+  content?: WellbeingContent;
+}
+export interface PackVideo {
+  title: string;
+  url: string;
+  source?: string | null;
+  minutes?: number | null;
+  topic?: string | null;
+  captions?: boolean | null;
+  why?: string | null;
+}
+export interface PackSupport { name: string; phone?: string | null; url?: string | null; summary?: string | null }
+export interface WellbeingContent {
+  main_topic?: string;
+  intro?: string;
+  tips?: string[];
+  videos?: PackVideo[];
+  extra_support?: PackSupport[];
+  checked_on?: string | null;
+  mode?: 'online' | 'in_person';
+  host?: string | null;
+  minutes?: number | null;
+  cost?: string | null;
+  recording?: boolean | null;
+  family_welcome?: boolean | null;
+  region?: string | null;
+}
+/** What the monthly wellbeing agent produces; published with importWellbeingPack. */
+export interface PackSessionInput {
+  title: string;
+  starts_at: string;
+  host?: string | null;
+  minutes?: number | null;
+  cost?: string | null;
+  summary?: string | null;
+  register_url?: string | null;
+  /** online */
+  dial_in?: string | null;
+  recording?: boolean | null;
+  /** in person */
+  venue?: string | null;
+  suburb?: string | null;
+  state?: string | null;
+  region?: string | null;
+  family_welcome?: boolean | null;
+}
+export interface WellbeingPackImport {
+  month: string;
+  title?: string | null;
+  main_topic: string;
+  intro?: string | null;
+  tips?: string[];
+  videos?: PackVideo[];
+  online_sessions?: PackSessionInput[];
+  in_person_sessions?: PackSessionInput[];
+  extra_support?: PackSupport[];
+  checked_on?: string | null;
+}
+export interface TeamWellbeingSummary {
+  team_size: number;
+  /** null when the team is under 5 people (kept private) */
+  checked_in_today: number | null;
+  checked_in_7_days: number | null;
+  /** red results, last 7 days */
+  not_fit_7_days: number | null;
+  checks_30_days?: number | null;
+  amber_30_days?: number | null;
+  red_30_days?: number | null;
+  /** most common D6 causes, last 30 days */
+  top_causes?: string[] | null;
+}
+
+// ---- People › Development (leadership pathways; courses are links to an outside provider) ----
+export type DevStatus = 'not_started' | 'in_progress' | 'submitted' | 'completed' | 'withdrawn';
+export type DevSource = 'self' | 'manager' | 'admin';
+export type DevRequirement = 'core' | 'elective';
+export type DevLevel = 'introductory' | 'intermediate' | 'advanced';
+
+export interface DevTier {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  sort_order: number;
+}
+export interface DevFocusArea {
+  id: string;
+  name: string;
+  sort_order: number;
+}
+export interface DevCourse {
+  id: string;
+  title: string;
+  provider: string;
+  external_url: string;
+  focus_area_id: string | null;
+  level: DevLevel | null;
+  est_hours_min: number | null;
+  est_hours_max: number | null;
+  is_diploma: boolean;
+  description: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+export interface DevPathwayCourse {
+  id: string;
+  tier_id: string;
+  course_id: string;
+  requirement: DevRequirement;
+  sort_order: number;
+  archived_at: string | null;
+}
+export interface DevCatalogue {
+  tiers: DevTier[];
+  focusAreas: DevFocusArea[];
+  courses: DevCourse[];
+  pathway: DevPathwayCourse[];
+}
+export interface DevEnrolment {
+  id: string;
+  profile_id: string;
+  course_id: string;
+  source: DevSource;
+  assigned_by: string | null;
+  pathway_tier_id: string | null;
+  pathway_assignment_id: string | null;
+  due_date: string | null;
+  note_from_assigner: string | null;
+  status: DevStatus;
+  started_at: string | null;
+  submitted_at: string | null;
+  completed_at: string | null;
+  certificate_url: string | null;
+  certificate_file: string | null;
+  evidence_note: string | null;
+  verified_by: string | null;
+  verified_at: string | null;
+  withdrawn_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+export type DevEventKind = 'created' | 'status_changed' | 'due_date_changed' | 'cert_submitted' | 'verified' | 'rejected' | 'withdrawn';
+export interface DevEnrolmentEvent {
+  id: string;
+  enrolment_id: string;
+  event: DevEventKind;
+  from_value: string | null;
+  to_value: string | null;
+  comment: string | null;
+  actor_id: string | null;
+  created_at: string;
+}
+export interface DevPathwayAssignment {
+  id: string;
+  profile_id: string;
+  tier_id: string;
+  assigned_by: string | null;
+  due_date: string | null;
+  note: string | null;
+  courses_added: number;
+  created_at: string;
+}
+export interface DevAssignResult {
+  created: number;
+  skipped: number;
 }

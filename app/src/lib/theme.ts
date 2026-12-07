@@ -1,51 +1,48 @@
 // Brand colours are CSS variables (space-separated RGB) so Tailwind classes like
-// bg-brand-500/20 keep working while Leaders change the colours at runtime.
+// bg-brand-500/20 keep working. The values are the locked BCS palette.
 import type { AppSettings } from './types';
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  company_name: 'Access & Site Services',
-  primary_color: '#2047c6',
-  accent_color: '#f5b81a',
-  dark_color: '#13213f',
+  company_name: 'BCS GRIT',
+  primary_color: '#1b1f24',
+  accent_color: '#ff5f1f',
+  dark_color: '#1b1f24',
   logo_url: null,
 };
 
+/**
+ * BCS brand palette (BCS-App-Brand-Kit.md section 5). Locked: every shade maps to a brand colour,
+ * so existing brand-/steel-/hivis- classes stay on-brand. Orange has no tints.
+ */
+const GRAPHITE = '#1B1F24', GRAPHITE_DEEP = '#121519', GUNMETAL = '#3A434D', STEEL = '#5F6873', CONCRETE = '#F1F2F4';
+const LINE = '#DADDE1', LINE_DARK = '#323942', LIGHT_STEEL = '#D5D9DE', MID_STEEL = '#AEB5BD';
+const ORANGE = '#FF5F1F', ORANGE_HOVER = '#FF7A45', ORANGE_TEXT = '#B83F0F';
+export const BCS_SCALES: Record<'brand' | 'steel' | 'hivis', Record<number, string>> = {
+  // Primary = Graphite (buttons, links, active states); 600 = hover (Gunmetal)
+  brand: { 50: CONCRETE, 100: CONCRETE, 200: LINE, 300: MID_STEEL, 400: STEEL, 500: GRAPHITE, 600: GUNMETAL, 700: GRAPHITE, 800: GRAPHITE, 900: GRAPHITE_DEEP },
+  // Neutrals: White/Concrete surfaces, Steel muted text, Graphite text and header
+  steel: { 50: CONCRETE, 100: CONCRETE, 200: LINE, 300: LIGHT_STEEL, 400: MID_STEEL, 500: STEEL, 600: STEEL, 700: GUNMETAL, 800: LINE_DARK, 900: GRAPHITE, 950: GRAPHITE_DEEP },
+  // Accent = Signal Orange; 600/700 = small orange text on White
+  hivis: { 50: CONCRETE, 100: CONCRETE, 300: ORANGE_HOVER, 400: ORANGE_HOVER, 500: ORANGE, 600: ORANGE_TEXT, 700: ORANGE_TEXT },
+};
 const rgb = (hex: string) => {
   const n = parseInt(hex.replace('#', ''), 16);
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255] as const;
+  return `${(n >> 16) & 255} ${(n >> 8) & 255} ${n & 255}`;
 };
-const mix = (hex: string, target: 0 | 255, t: number) => rgb(hex).map((c) => Math.round(c + (target - c) * t)).join(' ');
 
-// [shade, toward white (+) or black (-)]
-const BRAND: [number, number][] = [[50, 0.92], [100, 0.85], [200, 0.7], [300, 0.5], [400, 0.25], [500, 0], [600, -0.15], [700, -0.3], [800, -0.42], [900, -0.52]];
-const STEEL: [number, number][] = [[50, 0.965], [100, 0.93], [200, 0.86], [300, 0.72], [400, 0.55], [500, 0.42], [600, 0.3], [700, 0.18], [800, 0.08], [900, 0], [950, -0.35]];
-const ACCENT: [number, number][] = [[50, 0.92], [100, 0.8], [300, 0.4], [400, 0.2], [500, 0], [600, -0.12], [700, -0.3]];
-
-export function themeVars(s: Pick<AppSettings, 'primary_color' | 'accent_color' | 'dark_color'>) {
+export function themeVars() {
   const out: Record<string, string> = {};
-  const scale = (name: string, hex: string, steps: [number, number][]) => {
-    for (const [shade, t] of steps) out[`--${name}-${shade}`] = t >= 0 ? mix(hex, 255, t) : mix(hex, 0, -t);
-  };
-  scale('brand', s.primary_color, BRAND);
-  scale('steel', s.dark_color, STEEL);
-  scale('hivis', s.accent_color, ACCENT);
+  for (const [name, scale] of Object.entries(BCS_SCALES)) for (const [shade, hex] of Object.entries(scale)) out[`--${name}-${shade}`] = rgb(hex);
   return out;
 }
 
+/** Colours, fonts and logo are fixed by the BCS brand kit; settings only change the name used in titles and emails. */
 export function applyTheme(s: AppSettings) {
   const root = document.documentElement;
-  for (const [k, v] of Object.entries(themeVars(s))) root.style.setProperty(k, v);
+  for (const [k, v] of Object.entries(themeVars())) root.style.setProperty(k, v);
   document.title = s.company_name || DEFAULT_SETTINGS.company_name;
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', s.dark_color);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="14" fill="${s.primary_color}"/><rect x="47" y="25" width="34" height="13" fill="${s.accent_color}"/><rect x="33" y="44" width="48" height="13" fill="#fff"/><rect x="19" y="63" width="62" height="13" fill="#fff"/></svg>`;
-  let link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
-  if (!link) {
-    link = document.createElement('link');
-    link.rel = 'icon';
-    document.head.appendChild(link);
-  }
-  link.href = s.logo_url || `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  if (meta) meta.setAttribute('content', GRAPHITE);
 }
 
 export const isHex = (v: string) => /^#[0-9a-f]{6}$/i.test(v);

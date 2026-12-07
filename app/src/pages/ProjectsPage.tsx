@@ -1,12 +1,15 @@
-import { Building2, MapPin, Pencil, Plus, Search } from 'lucide-react';
+import { clsx } from 'clsx';
+import { Building2, FileText, MapPin, Pencil, Plus, Search } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { useMemo, useState } from 'react';
+import { CustomFieldsEditor, missingRequired, useCustomFields } from '../components/custom/CustomFields';
 import {
   Badge, Button, Checkbox, EmptyState, ErrorBanner, Field, Input, Modal, PageHeader, Select, Spinner, Tabs, Textarea, Toggle,
 } from '../components/ui';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { api } from '../lib/api';
-import { PROJECT_STATUS, formatDate } from '../lib/labels';
+import { PROJECT_STATUS, addDays, formatDate, perthToday } from '../lib/labels';
 import type { Organization, Project, ProjectStatus } from '../lib/types';
 import { errMsg, useAsync } from '../lib/useAsync';
 
@@ -20,9 +23,12 @@ function ProjectForm({ initial, contractors, onClose, onSaved }: {
   const [error, setError] = useState<string | null>(null);
   const toast = useToast();
   const set = <K extends keyof Project>(k: K, v: Project[K]) => setP((x) => ({ ...x, [k]: v }));
+  const cf = useCustomFields('project');
 
   const save = async () => {
     if (!p.name?.trim()) return setError('Project name is required');
+    const missing = missingRequired(cf.fields, p.custom);
+    if (missing.length) return setError(`Fill in ${missing.join(', ')}`);
     setBusy(true);
     setError(null);
     try {
@@ -89,11 +95,12 @@ function ProjectForm({ initial, contractors, onClose, onSaved }: {
             ))}
           </div>
         </Field>
+        <CustomFieldsEditor fields={cf.fields} lists={cf.lists} values={p.custom ?? {}} onChange={(v) => set('custom', v)} />
         <div>
           <span className="label">Contractor companies engaged</span>
           <p className="mb-2 text-xs text-steel-500">Contractors can only see and log records against projects they're engaged on.</p>
           <div className="rounded-lg border-2 border-steel-200 p-3">
-            {contractors.length === 0 && <p className="text-sm text-steel-500">No contractor companies yet — add them in Users & Contractors.</p>}
+            {contractors.length === 0 && <p className="text-sm text-steel-500">No subcontractor companies yet. Add them in People, Companies.</p>}
             {contractors.map((o) => (
               <Checkbox key={o.id} label={o.name} checked={!!p.organization_ids?.includes(o.id)}
                 onChange={(v) => set('organization_ids', v ? [...(p.organization_ids ?? []), o.id] : (p.organization_ids ?? []).filter((x) => x !== o.id))} />
@@ -106,15 +113,28 @@ function ProjectForm({ initial, contractors, onClose, onSaved }: {
 }
 
 export default function ProjectsPage() {
-  const { isLeader, isContractor } = useAuth();
-  const { data, loading, error, reload } = useAsync(() => Promise.all([api.listProjects(), api.listOrganizations()]), []);
+  const { isContractor, level, can } = useAuth();
+  const canCreate = level('projects') >= 4;
+  const canEdit = level('projects') >= 3;
+  const { data, loading, error, reload } = useAsync(async () => {
+    const [projects, orgs, members, actions, records, vehicles, scaffolds] = await Promise.all([
+      api.listProjects(), api.listOrganizations(), api.listProjectMembers().catch(() => []), api.listActions().catch(() => []),
+      api.listRecords(undefined, { from: addDays(perthToday(), -30) }).catch(() => []),
+      can('vehicle') ? api.listVehicles().catch(() => []) : Promise.resolve([]),
+      can('scaffold') ? api.listScaffolds().catch(() => []) : Promise.resolve([]),
+    ]);
+    return { projects, orgs, members, actions, records, vehicles, scaffolds };
+  }, []);
   const [filter, setFilter] = useState<Filter>('active');
   const [q, setQ] = useState('');
   const [editing, setEditing] = useState<Partial<Project> | null>(null);
 
-  const [projects, orgs] = data ?? [[], []];
+  const projects = data?.projects ?? [];
+  const orgs = data?.orgs ?? [];
   const contractors = orgs.filter((o) => o.type === 'contractor');
   const orgName = (id: string) => orgs.find((o) => o.id === id)?.name;
+  const today = perthToday();
+  const weekStart = addDays(today, -6);
 
   const shown = useMemo(() => projects.filter((p) => {
     if (filter === 'active' && !p.is_active) return false;
@@ -123,15 +143,31 @@ export default function ProjectsPage() {
     return !s || [p.name, p.code, p.client_name, p.site_location].some((x) => x?.toLowerCase().includes(s));
   }), [projects, filter, q]);
 
+  const stats = (pid: string) => {
+    const crew = new Set((data?.members ?? []).filter((m) => m.project_id === pid && (!m.end_date || m.end_date >= today)).map((m) => m.profile_id)).size;
+    const acts = (data?.actions ?? []).filter((a) => a.project_id === pid && a.status === 'open');
+    const recs = (data?.records ?? []).filter((r) => r.project_id === pid && r.status !== 'draft');
+    return {
+      crew,
+      openActions: acts.length,
+      overdue: acts.filter((a) => a.due_date < today).length,
+      safety: recs.filter((r) => r.module === 'safety_event').length,
+      logs: recs.filter((r) => r.module === 'daily_field_report' && (r.record_date ?? '') >= weekStart).length,
+      plant: (data?.vehicles ?? []).filter((v) => v.project_id === pid && v.is_active).length,
+      out: (data?.vehicles ?? []).filter((v) => v.project_id === pid && v.status === 'out_of_service').length,
+      scaffolds: (data?.scaffolds ?? []).filter((x) => x.project_id === pid && !x.archived_at && x.status !== 'dismantled').length,
+    };
+  };
+
   return (
     <div>
-      <PageHeader eyebrow="Master register" title="Projects & Sites"
-        subtitle={isContractor ? 'Projects your company is engaged on.' : 'Every DFR, safety event, pre-start and audit links back to a project or site.'}
-        actions={isLeader && <Button icon={<Plus className="h-5 w-5" />} onClick={() => setEditing({})}>New project</Button>} />
+      <PageHeader eyebrow="Work Execution" title="Projects & Sites"
+        subtitle={isContractor ? 'Projects your company is engaged on.' : 'Every work log, safety form, pre-start and inspection links back to a project or site.'}
+        actions={canCreate && <Button icon={<Plus className="h-5 w-5" />} onClick={() => setEditing({})}>New project</Button>} />
 
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-steel-400" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-steel-500" />
           <Input aria-label="Search projects" placeholder="Search name, code, client or location" className="pl-10" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <div className="sm:w-auto [&>div]:mb-0">
@@ -147,76 +183,53 @@ export default function ProjectsPage() {
       {loading && !data ? <Spinner /> : shown.length === 0 ? (
         <EmptyState icon={<MapPin className="h-10 w-10" />} title="No projects found"
           body={isContractor ? 'Your company has not been engaged on any projects yet.' : 'Try a different filter or create a project.'}
-          action={isLeader && <Button icon={<Plus className="h-5 w-5" />} onClick={() => setEditing({})}>New project</Button>} />
+          action={canCreate && <Button icon={<Plus className="h-5 w-5" />} onClick={() => setEditing({})}>New project</Button>} />
       ) : (
-        <>
-          {/* Mobile cards */}
-          <ul className="space-y-3 md:hidden">
-            {shown.map((p) => (
-              <li key={p.id} className="card p-4">
-                <div className="flex items-start justify-between gap-3">
+        <ul className="grid gap-4 lg:grid-cols-2">
+          {shown.map((p) => {
+            const st = stats(p.id);
+            const tiles: [string, number, string | null, string][] = [
+              ['Crew', st.crew, null, '/people'],
+              ['Open actions', st.openActions, st.overdue ? `${st.overdue} overdue` : null, '/actions?tab=open'],
+              ['Safety forms, 30 days', st.safety, null, '/safety'],
+              ['Work logs, 7 days', st.logs, null, '/dfr'],
+              ...(can('vehicle') ? [['Plant on site', st.plant, st.out ? `${st.out} out of service` : null, '/plant'] as [string, number, string | null, string]] : []),
+              ...(can('scaffold') ? [['Scaffolds standing', st.scaffolds, null, '/scaffolds'] as [string, number, string | null, string]] : []),
+            ];
+            return (
+              <li key={p.id} className={clsx('card flex flex-col', !p.is_active && 'opacity-70')}>
+                <div className="flex items-start justify-between gap-3 border-b border-steel-100 p-4">
                   <div className="min-w-0">
-                    {p.code && <p className="text-xs font-bold uppercase tracking-wider text-brand-700">{p.code}</p>}
-                    <p className="text-lg font-bold leading-snug text-steel-900">{p.name}</p>
+                    {p.code && <p className="text-xs font-bold uppercase tracking-wider text-steel-500">{p.code}</p>}
+                    <p className="text-xl font-bold leading-snug text-steel-900">{p.name}</p>
+                    <p className="mt-0.5 truncate text-sm text-steel-600">{[p.client_name, p.site_location].filter(Boolean).join(' · ') || '—'}</p>
+                    <p className="mt-0.5 text-xs text-steel-500">{formatDate(p.start_date)} to {p.end_date ? formatDate(p.end_date) : 'ongoing'}</p>
                   </div>
-                  <Badge color={PROJECT_STATUS[p.status].color}>{PROJECT_STATUS[p.status].label}</Badge>
+                  <div className="flex flex-col items-end gap-1">
+                    <Badge color={PROJECT_STATUS[p.status].color}>{PROJECT_STATUS[p.status].label}</Badge>
+                    {!p.is_active && <span className="text-[11px] font-semibold uppercase text-steel-500">Inactive</span>}
+                  </div>
                 </div>
-                <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
-                  <div><dt className="text-xs font-semibold uppercase text-steel-500">Client</dt><dd className="font-medium">{p.client_name ?? '—'}</dd></div>
-                  <div><dt className="text-xs font-semibold uppercase text-steel-500">Location</dt><dd className="font-medium">{p.site_location ?? '—'}</dd></div>
+                <dl className="grid flex-1 grid-cols-2 gap-px bg-steel-100 sm:grid-cols-3">
+                  {tiles.map(([label, n, warn, to]) => (
+                    <Link key={label} to={to} className="bg-white p-3 hover:bg-steel-50">
+                      <dt className="text-[11px] font-bold uppercase tracking-wider text-steel-500">{label}</dt>
+                      <dd className="font-display text-2xl leading-tight">{n}</dd>
+                      {warn && <dd className="text-xs font-bold text-red-700">{warn}</dd>}
+                    </Link>
+                  ))}
                 </dl>
                 {!isContractor && !!p.organization_ids?.length && (
-                  <p className="mt-2 flex items-center gap-1.5 text-xs text-steel-600"><Building2 className="h-4 w-4" />{p.organization_ids.map(orgName).filter(Boolean).join(', ')}</p>
+                  <p className="flex items-center gap-1.5 border-t border-steel-100 px-4 py-2 text-xs text-steel-600"><Building2 className="h-4 w-4" />{p.organization_ids.map(orgName).filter(Boolean).join(', ')}</p>
                 )}
-                {isLeader && <Button className="mt-3" variant="secondary" block icon={<Pencil className="h-4 w-4" />} onClick={() => setEditing(p)}>Edit</Button>}
+                <div className="flex flex-wrap gap-2 border-t border-steel-100 p-3">
+                  {can('daily_field_report', 2) && p.is_active && <Link to="/dfr?new=1"><Button size="sm" icon={<FileText className="h-4 w-4" />}>New daily work log</Button></Link>}
+                  {canEdit && <Button size="sm" variant="secondary" icon={<Pencil className="h-4 w-4" />} onClick={() => setEditing(p)}>Edit</Button>}
+                </div>
               </li>
-            ))}
-          </ul>
-
-          {/* Desktop table */}
-          <div className="card hidden overflow-hidden md:block">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-steel-50 text-xs font-bold uppercase tracking-wider text-steel-500">
-                <tr>
-                  <th className="px-4 py-3">Project</th>
-                  <th className="px-4 py-3">Client</th>
-                  <th className="px-4 py-3">Location</th>
-                  {!isContractor && <th className="px-4 py-3">Contractors</th>}
-                  <th className="px-4 py-3">Dates</th>
-                  <th className="px-4 py-3">Status</th>
-                  {isLeader && <th className="px-4 py-3" />}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-steel-100">
-                {shown.map((p) => (
-                  <tr key={p.id} className="hover:bg-steel-50/60">
-                    <td className="px-4 py-3">
-                      <p className="font-bold text-steel-900">{p.name}</p>
-                      <p className="text-xs font-semibold text-brand-700">{p.code}</p>
-                    </td>
-                    <td className="px-4 py-3">{p.client_name ?? '—'}</td>
-                    <td className="px-4 py-3">{p.site_location ?? '—'}</td>
-                    {!isContractor && (
-                      <td className="px-4 py-3 text-xs">{p.organization_ids?.length ? p.organization_ids.map(orgName).filter(Boolean).join(', ') : <span className="text-steel-400">None</span>}</td>
-                    )}
-                    <td className="whitespace-nowrap px-4 py-3 text-xs text-steel-600">{formatDate(p.start_date)} → {p.end_date ? formatDate(p.end_date) : 'ongoing'}</td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-col items-start gap-1">
-                        <Badge color={PROJECT_STATUS[p.status].color}>{PROJECT_STATUS[p.status].label}</Badge>
-                        {!p.is_active && <span className="text-[11px] font-semibold uppercase text-steel-400">Inactive</span>}
-                      </div>
-                    </td>
-                    {isLeader && (
-                      <td className="px-4 py-3 text-right">
-                        <Button size="sm" variant="ghost" icon={<Pencil className="h-4 w-4" />} onClick={() => setEditing(p)}>Edit</Button>
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
+            );
+          })}
+        </ul>
       )}
 
       {editing && <ProjectForm initial={editing} contractors={contractors} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void reload(); }} />}

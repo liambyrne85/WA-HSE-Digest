@@ -16,7 +16,7 @@ import { RecordChips, StatusBadge } from './ModulePage';
 
 export default function RecordDetailPage() {
   const { id } = useParams();
-  const { profile, isLeader, isProjectLead, role } = useAuth();
+  const { profile, level, role } = useAuth();
   const toast = useToast();
   const confirm = useConfirm();
   const nav = useNavigate();
@@ -49,8 +49,10 @@ export default function RecordDetailPage() {
   const project = data.projects.find((p) => p.id === r.project_id);
   const org = data.orgs.find((o) => o.id === r.organization_id);
   const isOwner = r.submitted_by === profile?.id;
+  const isLeader = level(r.module) >= 4;
+  const isProjectLead = level('investigation') >= 3;
   const canEdit = isLeader || (isOwner && ['draft', 'rejected', 'returned'].includes(r.status));
-  const canDecide = (a: RecordApproval) => a.status === 'pending' && (isLeader || a.approver_role === role);
+  const canDecide = (a: RecordApproval) => a.status === 'pending' && level('approvals') >= 2 && (isLeader || a.approver_role === role);
   const label = (k: string | null) => (k === 'draft' ? 'Draft' : statuses.find((s) => s.key === k)?.label ?? k ?? '');
   const currentIdx = statuses.findIndex((s) => s.key === r.status);
 
@@ -81,7 +83,7 @@ export default function RecordDetailPage() {
             const current = s.key === r.status;
             return (
               <li key={s.key} className={clsx('flex min-w-[110px] flex-1 items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs font-bold uppercase',
-                current ? 'bg-steel-900 text-white' : done ? 'bg-emerald-50 text-emerald-800' : 'bg-white text-steel-400 ring-1 ring-steel-200')}>
+                current ? 'bg-steel-900 text-white' : done ? 'bg-emerald-50 text-emerald-800' : 'bg-white text-steel-500 ring-1 ring-steel-200')}>
                 {done ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : <Circle className={clsx('h-4 w-4 shrink-0', current && 'fill-hivis-500 text-hivis-500')} />}
                 <span className="truncate">{s.label}</span>
               </li>
@@ -134,7 +136,7 @@ export default function RecordDetailPage() {
               {r.record_date && <div><dt className="text-xs font-bold uppercase text-steel-500">{r.module === 'safety_event' ? 'Date of event' : 'Date'}</dt><dd className="font-semibold">{formatDate(r.record_date)}</dd></div>}
               {r.vehicle_id && (
                 <div><dt className="text-xs font-bold uppercase text-steel-500">Vehicle / plant</dt><dd className="font-semibold">
-                  <Link to={`/vehicles?focus=${r.vehicle_id}`} className="inline-flex items-center gap-1.5 text-brand-700 hover:underline"><Truck className="h-4 w-4" />{data.vehicle?.fleet_number ?? 'Vehicle'}{data.vehicle?.rego ? ` (${data.vehicle.rego})` : ''}</Link>
+                  <Link to={`/plant/${r.vehicle_id}`} className="inline-flex items-center gap-1.5 text-brand-700 hover:underline"><Truck className="h-4 w-4" />{data.vehicle?.fleet_number ?? 'Vehicle'}{data.vehicle?.rego ? ` (${data.vehicle.rego})` : ''}</Link>
                   {data.vehicle?.status === 'out_of_service' && <Badge color="red" className="ml-2">Out of service</Badge>}
                 </dd></div>
               )}
@@ -147,7 +149,7 @@ export default function RecordDetailPage() {
           <AnswerView schema={version.schema} answers={r.answers} />
 
           {['safety_event', 'audit', 'field_leadership'].includes(r.module) && r.status !== 'draft' && (
-            <ActionsPanel submissionId={r.id} projectId={r.project_id} canRaise />
+            <ActionsPanel submissionId={r.id} projectId={r.project_id} canRaise={level('action') >= 2} />
           )}
         </div>
 
@@ -221,7 +223,7 @@ export default function RecordDetailPage() {
                       {e.kind === 'comment' && 'commented'}
                     </p>
                     {e.kind === 'comment' && <p className="mt-0.5 whitespace-pre-wrap rounded-lg bg-steel-50 px-3 py-2 text-steel-800">{e.body}</p>}
-                    <p className="text-xs text-steel-400">{formatDateTime(e.created_at)}</p>
+                    <p className="text-xs text-steel-500">{formatDateTime(e.created_at)}</p>
                   </div>
                 </li>
               ))}

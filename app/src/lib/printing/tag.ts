@@ -67,14 +67,14 @@ function drawTag(doc: jsPDF, d: TagData, W: number, H: number, qrImage: string) 
   if (d.logo) {
     try {
       const props = doc.getImageProperties(d.logo);
-      const lw = Math.min(headH * (props.width / props.height), inner * 0.4);
+      const lw = Math.min(headH * (props.width / props.height), inner * (d.company ? 0.4 : 0.7));
       doc.addImage(d.logo, props.fileType, m, y, lw, headH);
       tx = m + lw + 2;
     } catch { /* logo optional */ }
   }
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(pt(3.4 * k));
-  doc.text(doc.splitTextToSize(d.company, W - tx - m).slice(0, 2), tx, y + headH * 0.62);
+  if (d.company) doc.text(doc.splitTextToSize(d.company, W - tx - m).slice(0, 2), tx, y + headH * 0.62);
   y += headH + 2.5 * k;
 
   // Status block: thick border; black fill with white text when it must not be used.

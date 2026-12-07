@@ -5,7 +5,9 @@ import { api } from '../../lib/api';
 import { blobToDataUrl, compressImage } from '../../lib/image';
 import { perthNowLocal, perthToday } from '../../lib/labels';
 import type { LookupValue, Question, TableColumn, TemplateSchema } from '../../lib/types';
-import { Button, Input, Select, Textarea } from '../ui';
+import { Button, Combobox, Input, Select, Textarea } from '../ui';
+import { useAuth } from '../../contexts/AuthContext';
+import { assetOptions, personOptions, useSharedMasterData } from '../../lib/masterData';
 
 export type Answers = Record<string, unknown>;
 
@@ -169,7 +171,7 @@ function TableInput({ columns, value, onChange }: { columns: TableColumn[]; valu
   const totals = columns.filter((c) => c.type === 'number').map((c) => ({
     c, sum: rows.reduce((n, r) => n + (Number(r[c.id]) || 0), 0),
   }));
-  if (!columns.length) return <p className="text-sm text-steel-400">No columns set up for this table.</p>;
+  if (!columns.length) return <p className="text-sm text-steel-500">No columns set up for this table.</p>;
   return (
     <div className="space-y-2">
       {rows.map((r, i) => (
@@ -240,6 +242,17 @@ function useLookupOptions(schema: TemplateSchema) {
   return (key?: string) => values.filter((v) => v.list_key === key).map((v) => v.label);
 }
 
+/** People and Plant & Equipment questions pick from the shared master data. */
+function MasterPicker({ q, value, onChange }: { q: Question; value: unknown; onChange: (v: unknown) => void }) {
+  const { profile } = useAuth();
+  const { data } = useSharedMasterData(profile?.id ?? null);
+  const options = !data ? [] : q.type === 'person' ? personOptions(data, { activeOnly: true }) : assetOptions(data, q.assetCategory);
+  const placeholder = q.type === 'person' ? (q.multiple ? 'Add people' : 'Choose a person') : (q.multiple ? 'Add items' : 'Choose an item');
+  return q.multiple
+    ? <Combobox multiple aria-label={q.label} placeholder={placeholder} value={Array.isArray(value) ? (value as string[]) : []} onChange={onChange} options={options} />
+    : <Combobox aria-label={q.label} clearable placeholder={placeholder} value={typeof value === 'string' ? value : null} onChange={onChange} options={options} />;
+}
+
 export function QuestionInput({ q, answers, setAnswer, errors, negativeExtra }: {
   q: Question; answers: Answers; setAnswer: (id: string, v: unknown) => void; errors: Record<string, string>;
   /** extra content under a No / Fail answer (e.g. raise an action) */
@@ -254,7 +267,7 @@ export function QuestionInput({ q, answers, setAnswer, errors, negativeExtra }: 
     <div className={clsx('rounded-xl border-2 bg-white p-4', err ? 'border-red-300' : 'border-steel-200', q.critical && isNegative(q, v) && 'border-red-500 bg-red-50/40')}>
       <div className="mb-3 flex items-start justify-between gap-3">
         <label className="text-[15px] font-bold leading-snug text-steel-900" htmlFor={`q-${q.id}`}>
-          {q.label || <span className="italic text-steel-400">Untitled question</span>}
+          {q.label || <span className="italic text-steel-500">Untitled question</span>}
           {q.required && <span className="ml-1 text-brand-600">*</span>}
         </label>
         {q.critical && <span className="shrink-0 rounded bg-red-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-red-700">Critical</span>}
@@ -292,6 +305,7 @@ export function QuestionInput({ q, answers, setAnswer, errors, negativeExtra }: 
       {q.type === 'photo' && <PhotoInput value={v as string[]} onChange={(x) => setAnswer(q.id, x)} required={q.required} />}
       {q.type === 'signature' && <SignaturePad value={v as string} onChange={(x) => setAnswer(q.id, x)} />}
       {q.type === 'table' && <TableInput columns={q.columns ?? []} value={v as Row[]} onChange={(x) => setAnswer(q.id, x)} />}
+      {(q.type === 'person' || q.type === 'asset') && <MasterPicker q={q} value={v} onChange={(x) => setAnswer(q.id, x)} />}
 
       {q.photoOnFail && isNegative(q, v) && (
         <div className="mt-3 rounded-lg bg-red-50 p-3">
@@ -369,7 +383,7 @@ export function FormRenderer({ schema, onSubmit, onSaveDraft, submitLabel = 'Sub
           </legend>
           {s.description && <p className="text-sm text-steel-600">{s.description}</p>}
           {s.questions.map((q) => <QuestionInput key={q.id} q={q} answers={answers} setAnswer={setAnswer} errors={errors} negativeExtra={negativeExtra} />)}
-          {!s.questions.length && <p className="rounded-lg border-2 border-dashed border-steel-200 p-4 text-center text-sm text-steel-400">No questions in this section yet.</p>}
+          {!s.questions.length && <p className="rounded-lg border-2 border-dashed border-steel-200 p-4 text-center text-sm text-steel-500">No questions in this section yet.</p>}
         </fieldset>
       ))}
       {submitted && Object.keys(errors).length > 0 && (

@@ -4,8 +4,9 @@ import { Avatar, Badge, Button, Card, ErrorBanner, Field, Input, PageHeader } fr
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { api } from '../lib/api';
+import { CustomFieldsCard } from '../components/custom/CustomFields';
 import { LicencesPanel } from '../components/people/LicencesPanel';
-import { ROLE_COLOR, ROLE_DESCRIPTION, ROLE_LABEL, formatDate } from '../lib/labels';
+import { ACCESS_LEVEL, ROLE_COLOR, ROLE_DESCRIPTION, ROLE_LABEL, formatDate } from '../lib/labels';
 import type { Profile } from '../lib/types';
 import { errMsg, useAsync } from '../lib/useAsync';
 
@@ -44,7 +45,7 @@ export function PasswordCard({ required }: { required?: boolean }) {
 }
 
 export default function ProfilePage() {
-  const { profile, refreshProfile, signOut } = useAuth();
+  const { profile, refreshProfile, signOut, modules, level, isAdmin } = useAuth();
   const toast = useToast();
   const [form, setForm] = useState<Partial<Profile>>({});
   const [busy, setBusy] = useState(false);
@@ -102,6 +103,10 @@ export default function ProfilePage() {
           <Button className="mt-4" icon={<Save className="h-5 w-5" />} loading={busy} onClick={save}>Save changes</Button>
         </Card>
 
+        <CustomFieldsCard entity="person" values={profile.custom} canEdit
+          editable={isAdmin ? undefined : (f) => f.self_editable}
+          onSave={async (v) => { await api.updateProfile(profile.id, { custom: v }); await refreshProfile(); }} />
+
         {data && <LicencesPanel profileId={profile.id} tickets={data[2]} types={data[3]} canEdit canVerify={false} onChanged={reload} />}
 
         {api.mode === 'supabase' && <PasswordCard />}
@@ -114,8 +119,14 @@ export default function ProfilePage() {
             <div><dt className="text-xs font-bold uppercase text-steel-500">Competent scaffold inspector</dt><dd className="font-semibold">{profile.is_scaffold_inspector ? 'Yes' : 'No'}</dd></div>
             <div className="sm:col-span-2"><dt className="text-xs font-bold uppercase text-steel-500">What your role can do</dt><dd>{ROLE_DESCRIPTION[profile.role]}</dd></div>
           </dl>
+          <p className="mt-4 text-xs font-bold uppercase text-steel-500">What you can use</p>
+          <ul className="mt-1 flex flex-wrap gap-1.5">
+            {modules.filter((m) => m.enabled && level(m.key) > 0).map((m) => (
+              <li key={m.key}><Badge color={ACCESS_LEVEL[level(m.key)].color} dot={false}>{m.label}: {ACCESS_LEVEL[level(m.key)].short}</Badge></li>
+            ))}
+          </ul>
           <p className="mt-4 flex items-center gap-2 rounded-lg bg-steel-50 p-3 text-xs text-steel-600">
-            <Lock className="h-4 w-4 shrink-0" /> Role, company, position, employee ID, start date and inspector status are managed by Admins.
+            <Lock className="h-4 w-4 shrink-0" /> Role, access, company, position, employee ID, start date and inspector status are managed by Admin.
           </p>
         </Card>
 

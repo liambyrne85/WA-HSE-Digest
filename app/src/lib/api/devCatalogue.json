@@ -1,0 +1,746 @@
+{
+ "tiers": [
+  {
+   "code": "LEADING_HAND",
+   "name": "Leading Hand",
+   "sort_order": 1,
+   "description": "People and soft skills, verbal and written communication, public speaking and presenting, basic team leading, safety awareness."
+  },
+  {
+   "code": "SUPERVISOR",
+   "name": "Supervisor",
+   "sort_order": 2,
+   "description": "Advanced communication, supervision and performance, client relationships, basic commercial skills, risk and safety management, intro to coaching."
+  },
+  {
+   "code": "SUPERINTENDENT",
+   "name": "Superintendent",
+   "sort_order": 3,
+   "description": "Business management, higher-level commercial management, strategic people management, coaching people, risk and safety systems, project management."
+  }
+ ],
+ "focus_areas": [
+  {
+   "name": "Soft skills",
+   "sort_order": 10
+  },
+  {
+   "name": "People skills",
+   "sort_order": 20
+  },
+  {
+   "name": "Verbal communication",
+   "sort_order": 30
+  },
+  {
+   "name": "Public speaking and presenting",
+   "sort_order": 40
+  },
+  {
+   "name": "Written communication",
+   "sort_order": 50
+  },
+  {
+   "name": "Team leading",
+   "sort_order": 60
+  },
+  {
+   "name": "Safety",
+   "sort_order": 70
+  },
+  {
+   "name": "Presenting",
+   "sort_order": 80
+  },
+  {
+   "name": "Presenting (advanced)",
+   "sort_order": 90
+  },
+  {
+   "name": "Written communication (advanced)",
+   "sort_order": 100
+  },
+  {
+   "name": "People skills (advanced)",
+   "sort_order": 110
+  },
+  {
+   "name": "Supervision",
+   "sort_order": 120
+  },
+  {
+   "name": "Emotional intelligence",
+   "sort_order": 130
+  },
+  {
+   "name": "Client relationships",
+   "sort_order": 140
+  },
+  {
+   "name": "Basic commercial",
+   "sort_order": 150
+  },
+  {
+   "name": "Risk management",
+   "sort_order": 160
+  },
+  {
+   "name": "Safety management",
+   "sort_order": 170
+  },
+  {
+   "name": "Coaching (intro)",
+   "sort_order": 180
+  },
+  {
+   "name": "Business management",
+   "sort_order": 190
+  },
+  {
+   "name": "Commercial management",
+   "sort_order": 200
+  },
+  {
+   "name": "People management",
+   "sort_order": 210
+  },
+  {
+   "name": "Coaching people",
+   "sort_order": 220
+  },
+  {
+   "name": "Risk and safety systems",
+   "sort_order": 230
+  },
+  {
+   "name": "Project management",
+   "sort_order": 240
+  }
+ ],
+ "courses": [
+  {
+   "tier": "LEADING_HAND",
+   "focus_area": "Soft skills",
+   "title": "Introduction to Soft Skills",
+   "requirement": "CORE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/interpersonal-skills-introduction-to-soft-skills",
+   "est_hours_min": 3,
+   "est_hours_max": 4,
+   "is_diploma": false,
+   "level": "introductory",
+   "sort_order": 10
+  },
+  {
+   "tier": "LEADING_HAND",
+   "focus_area": "People skills",
+   "title": "Introduction to Interpersonal Skills",
+   "requirement": "CORE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/introduction-to-interpersonal-skills",
+   "est_hours_min": 4,
+   "est_hours_max": 5,
+   "is_diploma": false,
+   "level": "introductory",
+   "sort_order": 20
+  },
+  {
+   "tier": "LEADING_HAND",
+   "focus_area": "Verbal communication",
+   "title": "Communication Essentials",
+   "requirement": "CORE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/communication-essentials",
+   "est_hours_min": 3,
+   "est_hours_max": 4,
+   "is_diploma": false,
+   "level": "introductory",
+   "sort_order": 30
+  },
+  {
+   "tier": "LEADING_HAND",
+   "focus_area": "Public speaking and presenting",
+   "title": "Public Speaking and Presentation Skills",
+   "requirement": "CORE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/public-speaking-and-presentation-skills",
+   "est_hours_min": 3,
+   "est_hours_max": 4,
+   "is_diploma": false,
+   "level": "introductory",
+   "sort_order": 40
+  },
+  {
+   "tier": "LEADING_HAND",
+   "focus_area": "Written communication",
+   "title": "Business Communication – Fundamentals of Business Writing",
+   "requirement": "CORE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/business-communication-fundamentals-of-business-writing-revised",
+   "est_hours_min": 1.5,
+   "est_hours_max": 3,
+   "is_diploma": false,
+   "level": "introductory",
+   "sort_order": 50
+  },
+  {
+   "tier": "LEADING_HAND",
+   "focus_area": "Team leading",
+   "title": "Introduction to Supervision",
+   "requirement": "CORE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/introduction-to-supervision",
+   "est_hours_min": 1.5,
+   "est_hours_max": 3,
+   "is_diploma": false,
+   "level": "introductory",
+   "sort_order": 60
+  },
+  {
+   "tier": "LEADING_HAND",
+   "focus_area": "Safety",
+   "title": "Hazard Management in the Workplace",
+   "requirement": "CORE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/hazard-management-at-the-workplace",
+   "est_hours_min": 1.5,
+   "est_hours_max": 3,
+   "is_diploma": false,
+   "level": "introductory",
+   "sort_order": 70
+  },
+  {
+   "tier": "LEADING_HAND",
+   "focus_area": "Verbal communication",
+   "title": "Introduction to Soft Skills Communication",
+   "requirement": "ELECTIVE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/introduction-to-soft-skills-communication",
+   "est_hours_min": 6,
+   "est_hours_max": 10,
+   "is_diploma": false,
+   "level": "introductory",
+   "sort_order": 80
+  },
+  {
+   "tier": "LEADING_HAND",
+   "focus_area": "Presenting",
+   "title": "The Complete Presentation Skills Guide for All Occasions",
+   "requirement": "ELECTIVE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/the-complete-presentation-skills-guide-for-all-occasions",
+   "est_hours_min": 1.5,
+   "est_hours_max": 3,
+   "is_diploma": false,
+   "level": "introductory",
+   "sort_order": 90
+  },
+  {
+   "tier": "LEADING_HAND",
+   "focus_area": "Written communication",
+   "title": "Writing Better E-Mails",
+   "requirement": "ELECTIVE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/writing-better-e-mails",
+   "est_hours_min": 1.5,
+   "est_hours_max": 3,
+   "is_diploma": false,
+   "level": "introductory",
+   "sort_order": 100
+  },
+  {
+   "tier": "LEADING_HAND",
+   "focus_area": "People skills",
+   "title": "Supervision Skills – Managing Groups and Employee Interaction",
+   "requirement": "ELECTIVE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/supervision-skills-managing-groups-and-employee-interaction",
+   "est_hours_min": null,
+   "est_hours_max": null,
+   "is_diploma": false,
+   "level": "introductory",
+   "sort_order": 110
+  },
+  {
+   "tier": "LEADING_HAND",
+   "focus_area": "People skills",
+   "title": "Mastering Conflict Resolution and Communication",
+   "requirement": "ELECTIVE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/mastering-conflict-resolution-and-communication",
+   "est_hours_min": 3,
+   "est_hours_max": 4,
+   "is_diploma": false,
+   "level": "introductory",
+   "sort_order": 120
+  },
+  {
+   "tier": "SUPERVISOR",
+   "focus_area": "Presenting (advanced)",
+   "title": "Professional Presentation Techniques",
+   "requirement": "CORE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/professional-presentation-techniques",
+   "est_hours_min": 3,
+   "est_hours_max": 4,
+   "is_diploma": false,
+   "level": "intermediate",
+   "sort_order": 130
+  },
+  {
+   "tier": "SUPERVISOR",
+   "focus_area": "Written communication (advanced)",
+   "title": "Principles of Business Writing",
+   "requirement": "CORE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/principles-of-business-writing",
+   "est_hours_min": 1.5,
+   "est_hours_max": 3,
+   "is_diploma": false,
+   "level": "intermediate",
+   "sort_order": 140
+  },
+  {
+   "tier": "SUPERVISOR",
+   "focus_area": "People skills (advanced)",
+   "title": "Advancing Your Interpersonal Skills",
+   "requirement": "CORE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/advancing-your-interpersonal-skills",
+   "est_hours_min": null,
+   "est_hours_max": null,
+   "is_diploma": false,
+   "level": "intermediate",
+   "sort_order": 150
+  },
+  {
+   "tier": "SUPERVISOR",
+   "focus_area": "Supervision",
+   "title": "Diploma in Supervision",
+   "requirement": "CORE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/diploma-in-supervision",
+   "est_hours_min": null,
+   "est_hours_max": null,
+   "is_diploma": true,
+   "level": "intermediate",
+   "sort_order": 160
+  },
+  {
+   "tier": "SUPERVISOR",
+   "focus_area": "Emotional intelligence",
+   "title": "Emotional Intelligence for Effective Leadership",
+   "requirement": "CORE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/emotional-intelligence-for-effective-leadership",
+   "est_hours_min": 1.5,
+   "est_hours_max": 3,
+   "is_diploma": false,
+   "level": "intermediate",
+   "sort_order": 170
+  },
+  {
+   "tier": "SUPERVISOR",
+   "focus_area": "Client relationships",
+   "title": "An Introduction to Customer Relationship in Management",
+   "requirement": "CORE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/an-introduction-to-customer-relationship-in-management",
+   "est_hours_min": null,
+   "est_hours_max": null,
+   "is_diploma": false,
+   "level": "intermediate",
+   "sort_order": 180
+  },
+  {
+   "tier": "SUPERVISOR",
+   "focus_area": "Basic commercial",
+   "title": "Basics of Financial Management",
+   "requirement": "CORE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/basics-of-financial-management",
+   "est_hours_min": null,
+   "est_hours_max": null,
+   "is_diploma": false,
+   "level": "intermediate",
+   "sort_order": 190
+  },
+  {
+   "tier": "SUPERVISOR",
+   "focus_area": "Basic commercial",
+   "title": "Contract and Supplier Management Made Easy",
+   "requirement": "CORE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/contract-and-supplier-management-made-easy",
+   "est_hours_min": 1.5,
+   "est_hours_max": 3,
+   "is_diploma": false,
+   "level": "intermediate",
+   "sort_order": 200
+  },
+  {
+   "tier": "SUPERVISOR",
+   "focus_area": "Risk management",
+   "title": "Hazard Recognition and Risk Assessment",
+   "requirement": "CORE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/hazard-recognition-and-risk-assessment",
+   "est_hours_min": null,
+   "est_hours_max": null,
+   "is_diploma": false,
+   "level": "intermediate",
+   "sort_order": 210
+  },
+  {
+   "tier": "SUPERVISOR",
+   "focus_area": "Safety management",
+   "title": "Fundamentals of Health and Safety in the Workplace",
+   "requirement": "CORE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/fundamentals-of-health-and-safety-in-the-workplace-revised",
+   "est_hours_min": null,
+   "est_hours_max": null,
+   "is_diploma": false,
+   "level": "intermediate",
+   "sort_order": 220
+  },
+  {
+   "tier": "SUPERVISOR",
+   "focus_area": "Coaching (intro)",
+   "title": "Introduction to Coaching and Mentoring Techniques",
+   "requirement": "CORE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/introduction-to-coaching-and-mentoring-techniques",
+   "est_hours_min": 1.5,
+   "est_hours_max": 3,
+   "is_diploma": false,
+   "level": "intermediate",
+   "sort_order": 230
+  },
+  {
+   "tier": "SUPERVISOR",
+   "focus_area": "Supervision",
+   "title": "Mastering Supervision: Skills and Strategies for Effective Leadership",
+   "requirement": "ELECTIVE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/mastering-supervision-skills-and-strategies-for-effective-leadership",
+   "est_hours_min": null,
+   "est_hours_max": null,
+   "is_diploma": false,
+   "level": "intermediate",
+   "sort_order": 240
+  },
+  {
+   "tier": "SUPERVISOR",
+   "focus_area": "Client relationships",
+   "title": "Effective B2B Communication",
+   "requirement": "ELECTIVE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/effective-b2b-communication",
+   "est_hours_min": null,
+   "est_hours_max": null,
+   "is_diploma": false,
+   "level": "intermediate",
+   "sort_order": 250
+  },
+  {
+   "tier": "SUPERVISOR",
+   "focus_area": "Basic commercial",
+   "title": "Negotiation Skills for Business Success",
+   "requirement": "ELECTIVE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/negotiation-skills-for-business-success",
+   "est_hours_min": 3,
+   "est_hours_max": 4,
+   "is_diploma": false,
+   "level": "intermediate",
+   "sort_order": 260
+  },
+  {
+   "tier": "SUPERVISOR",
+   "focus_area": "Basic commercial",
+   "title": "Fundamentals of Budgeting and Variance Analysis",
+   "requirement": "ELECTIVE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/fundamentals-of-budgeting-and-variance-analysis",
+   "est_hours_min": 3,
+   "est_hours_max": 4,
+   "is_diploma": false,
+   "level": "intermediate",
+   "sort_order": 270
+  },
+  {
+   "tier": "SUPERVISOR",
+   "focus_area": "Risk management",
+   "title": "ISO 31000: Fundamentals of Risk Management",
+   "requirement": "ELECTIVE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/iso-31000-the-fundamentals-of-enterprise-risk-management",
+   "est_hours_min": null,
+   "est_hours_max": null,
+   "is_diploma": false,
+   "level": "intermediate",
+   "sort_order": 280
+  },
+  {
+   "tier": "SUPERVISOR",
+   "focus_area": "Safety management",
+   "title": "Diploma in Workplace Safety and Health",
+   "requirement": "ELECTIVE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/diploma-in-workplace-safety-and-health-revised-2017",
+   "est_hours_min": null,
+   "est_hours_max": null,
+   "is_diploma": true,
+   "level": "intermediate",
+   "sort_order": 290
+  },
+  {
+   "tier": "SUPERVISOR",
+   "focus_area": "People skills",
+   "title": "Dealing with Difficult People and Situations",
+   "requirement": "ELECTIVE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/dealing-with-difficult-people-and-situations",
+   "est_hours_min": null,
+   "est_hours_max": null,
+   "is_diploma": false,
+   "level": "intermediate",
+   "sort_order": 300
+  },
+  {
+   "tier": "SUPERINTENDENT",
+   "focus_area": "Business management",
+   "title": "Diploma in Business Management",
+   "requirement": "CORE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/diploma-in-business-management-and-entrepreneurship-revised-2017",
+   "est_hours_min": null,
+   "est_hours_max": null,
+   "is_diploma": true,
+   "level": "advanced",
+   "sort_order": 310
+  },
+  {
+   "tier": "SUPERINTENDENT",
+   "focus_area": "Business management",
+   "title": "Diploma in Strategic Management",
+   "requirement": "CORE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/diploma-in-strategic-management-old",
+   "est_hours_min": null,
+   "est_hours_max": null,
+   "is_diploma": true,
+   "level": "advanced",
+   "sort_order": 320
+  },
+  {
+   "tier": "SUPERINTENDENT",
+   "focus_area": "Commercial management",
+   "title": "Diploma in Financial Management for Managers",
+   "requirement": "CORE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/advanced-diploma-in-financial-management-for-managers",
+   "est_hours_min": null,
+   "est_hours_max": null,
+   "is_diploma": true,
+   "level": "advanced",
+   "sort_order": 330
+  },
+  {
+   "tier": "SUPERINTENDENT",
+   "focus_area": "Commercial management",
+   "title": "Essentials of Contract Management",
+   "requirement": "CORE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/essentials-of-contract-management",
+   "est_hours_min": 3,
+   "est_hours_max": 4,
+   "is_diploma": false,
+   "level": "advanced",
+   "sort_order": 340
+  },
+  {
+   "tier": "SUPERINTENDENT",
+   "focus_area": "People management",
+   "title": "Leadership & Management Skills for Business – Managing Employees",
+   "requirement": "CORE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/leadership-and-management-skills-for-business-managing-employees",
+   "est_hours_min": null,
+   "est_hours_max": null,
+   "is_diploma": false,
+   "level": "advanced",
+   "sort_order": 350
+  },
+  {
+   "tier": "SUPERINTENDENT",
+   "focus_area": "People management",
+   "title": "Diploma in Strategic Performance Management",
+   "requirement": "CORE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/diploma-in-strategic-performance-management",
+   "est_hours_min": 15,
+   "est_hours_max": 20,
+   "is_diploma": true,
+   "level": "advanced",
+   "sort_order": 360
+  },
+  {
+   "tier": "SUPERINTENDENT",
+   "focus_area": "Coaching people",
+   "title": "Coaching and Mentoring for Business Managers",
+   "requirement": "CORE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/coaching-and-mentoring-for-business-managers",
+   "est_hours_min": null,
+   "est_hours_max": null,
+   "is_diploma": false,
+   "level": "advanced",
+   "sort_order": 370
+  },
+  {
+   "tier": "SUPERINTENDENT",
+   "focus_area": "Coaching people",
+   "title": "Becoming an Effective Leader and Coach",
+   "requirement": "CORE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/becoming-an-effective-leader-and-coach",
+   "est_hours_min": null,
+   "est_hours_max": null,
+   "is_diploma": false,
+   "level": "advanced",
+   "sort_order": 380
+  },
+  {
+   "tier": "SUPERINTENDENT",
+   "focus_area": "Risk and safety systems",
+   "title": "ISO 45001:2018 – Occupational Health and Safety Management Systems",
+   "requirement": "CORE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/iso-45001-2018-occupational-health-and-safety-management-systems",
+   "est_hours_min": null,
+   "est_hours_max": null,
+   "is_diploma": false,
+   "level": "advanced",
+   "sort_order": 390
+  },
+  {
+   "tier": "SUPERINTENDENT",
+   "focus_area": "Business management",
+   "title": "Diploma in Business Administration and Corporate Management",
+   "requirement": "ELECTIVE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/diploma-in-business-administration-and-corporate-management",
+   "est_hours_min": null,
+   "est_hours_max": null,
+   "is_diploma": true,
+   "level": "advanced",
+   "sort_order": 400
+  },
+  {
+   "tier": "SUPERINTENDENT",
+   "focus_area": "Commercial management",
+   "title": "Achieving Negotiation Mastery",
+   "requirement": "ELECTIVE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/achieving-negotiation-mastery",
+   "est_hours_min": 3,
+   "est_hours_max": 4,
+   "is_diploma": false,
+   "level": "advanced",
+   "sort_order": 410
+  },
+  {
+   "tier": "SUPERINTENDENT",
+   "focus_area": "Client relationships",
+   "title": "Diploma in Building and Maintaining Customer Relationships",
+   "requirement": "ELECTIVE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/diploma-in-building-and-maintaining-customer-relationships",
+   "est_hours_min": null,
+   "est_hours_max": null,
+   "is_diploma": true,
+   "level": "advanced",
+   "sort_order": 420
+  },
+  {
+   "tier": "SUPERINTENDENT",
+   "focus_area": "People management",
+   "title": "Strategic Human Resource Management and Development",
+   "requirement": "ELECTIVE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/strategic-human-resource-management-and-development",
+   "est_hours_min": null,
+   "est_hours_max": null,
+   "is_diploma": false,
+   "level": "advanced",
+   "sort_order": 430
+  },
+  {
+   "tier": "SUPERINTENDENT",
+   "focus_area": "People management",
+   "title": "Fundamentals of Conflict Resolution",
+   "requirement": "ELECTIVE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/fundamentals-of-conflict-resolution",
+   "est_hours_min": 4,
+   "est_hours_max": 5,
+   "is_diploma": false,
+   "level": "advanced",
+   "sort_order": 440
+  },
+  {
+   "tier": "SUPERINTENDENT",
+   "focus_area": "Coaching people",
+   "title": "Becoming a Professional Leadership Coach (GROW model)",
+   "requirement": "ELECTIVE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/becoming-a-professional-leadership-coach",
+   "est_hours_min": null,
+   "est_hours_max": null,
+   "is_diploma": false,
+   "level": "advanced",
+   "sort_order": 450
+  },
+  {
+   "tier": "SUPERINTENDENT",
+   "focus_area": "Risk management",
+   "title": "ISO 31000:2018 – Enterprise Risk Management Framework for Risk Leaders",
+   "requirement": "ELECTIVE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/iso-31000-2018-enterprise-risk-management-framework-for-risk-leaders",
+   "est_hours_min": 1.5,
+   "est_hours_max": 3,
+   "is_diploma": false,
+   "level": "advanced",
+   "sort_order": 460
+  },
+  {
+   "tier": "SUPERINTENDENT",
+   "focus_area": "Project management",
+   "title": "Basics of Construction Project Management",
+   "requirement": "ELECTIVE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/basics-of-construction-project-management",
+   "est_hours_min": 1.5,
+   "est_hours_max": 3,
+   "is_diploma": false,
+   "level": "advanced",
+   "sort_order": 470
+  },
+  {
+   "tier": "SUPERINTENDENT",
+   "focus_area": "Project management",
+   "title": "Diploma in Modern Project Management",
+   "requirement": "ELECTIVE",
+   "provider": "Alison",
+   "external_url": "https://alison.com/course/diploma-in-modern-project-management-revised",
+   "est_hours_min": null,
+   "est_hours_max": null,
+   "is_diploma": true,
+   "level": "advanced",
+   "sort_order": 480
+  }
+ ]
+}

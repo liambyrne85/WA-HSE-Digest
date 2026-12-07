@@ -12,7 +12,7 @@ const outDir = join(root, 'dist-preview');
 
 execSync(`npx vite build --outDir ${outDir} --emptyOutDir`, {
   cwd: root, stdio: 'inherit',
-  env: { ...process.env, VITE_MEMORY_ROUTER: '1', VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '' },
+  env: { ...process.env, PREVIEW_SINGLE_FILE: '1', VITE_MEMORY_ROUTER: '1', VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '' },
 });
 
 const assets = join(outDir, 'assets');
@@ -22,14 +22,14 @@ const js = files.filter((f) => f.endsWith('.js')).map((f) => readFileSync(join(a
 const favicon = readFileSync(join(root, 'public', 'favicon.svg'), 'utf8');
 
 // Page fragment (the host wraps it in its own <html>/<head>/<body> skeleton).
-const html = `<title>Access &amp; Site Services</title>
+const html = `<title>BCS GRIT</title>
 <link rel="icon" href="data:image/svg+xml,${encodeURIComponent(favicon)}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Archivo:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>${css}
 :root{color-scheme:light}
-body{background:#eef1f6;color:#13213f;font-family:Inter,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-size:16px}
+body{background:#F1F2F4;color:#1B1F24;font-family:Archivo,Arial,'Helvetica Neue',sans-serif;font-size:16px}
 </style>
 <div id="root"></div>
 <script type="module">${js.replace(/<\/script/gi, '<\\/script')}</script>

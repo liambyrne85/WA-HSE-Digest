@@ -5,6 +5,9 @@ import type {
   PublicScaffoldResult, TagPrint,
   Scaffold, ScaffoldChecklist, ChecklistSection, ScaffoldDefect, ScaffoldInspection, ScaffoldInspectionInput, LicenceClass,
   WorkflowModule, WorkflowPipeline, WorkflowRule, WorkflowTrigger, RecordApproval, RecordEvent, RecordRow,
+  AppModule, AccessProfile, CustomField, CustomEntity, ModuleLevels,
+  AssetService, WellbeingCheckin, WellbeingCheckinInput, WellbeingResource, TeamWellbeingSummary, WellbeingPackImport, WellbeingSurveyInput, WellbeingSurveyResults,
+  DevCatalogue, DevEnrolment, DevEnrolmentEvent, DevPathwayAssignment, DevAssignResult, DevCourse, DevFocusArea, DevPathwayCourse,
 } from '../types';
 
 export interface RecordInput {
@@ -49,6 +52,8 @@ export interface PersonInput {
   start_date?: string | null;
   primary_project_id?: string | null;
   is_scaffold_inspector?: boolean;
+  /** direct manager (Managers adding people: themselves or someone in their team) */
+  manager_id?: string | null;
   /** create the login now with this password instead of emailing a set-password link */
   temp_password?: string | null;
 }
@@ -195,6 +200,57 @@ export interface Api {
   /** the person assigned closes out with a comment and evidence (data: URLs uploaded); idempotent */
   closeAction(input: ActionCloseInput): Promise<Action>;
 
+  // plant & equipment
+  listAssetServices(vehicleId?: string): Promise<AssetService[]>;
+  /** Manager+: log a service, repair, inspection or test and tag (files may be data: URLs) */
+  saveAssetService(s: Partial<AssetService> & { vehicle_id: string }): Promise<AssetService>;
+
+  // wellbeing
+  /** the signed-in person's own check-ins (nobody else can read them) */
+  listMyCheckins(): Promise<WellbeingCheckin[]>;
+  submitCheckin(input: WellbeingCheckinInput): Promise<WellbeingCheckin>;
+  /** Manager+: counts only, and only for teams of 5 or more */
+  teamWellbeingSummary(): Promise<TeamWellbeingSummary>;
+  /** has the signed-in person done this month's survey? */
+  wellbeingSurveyDone(): Promise<boolean>;
+  /** anonymous: the answers carry no name */
+  submitWellbeingSurvey(input: WellbeingSurveyInput): Promise<void>;
+  /** Admin: counts only, nothing for a group under 5 */
+  wellbeingSurveyResults(month: string, area?: string | null): Promise<WellbeingSurveyResults>;
+  listWellbeingResources(): Promise<WellbeingResource[]>;
+  /** Admin: add or edit a support line, monthly pack or session (archive with archived_at) */
+  saveWellbeingResource(r: Partial<WellbeingResource>): Promise<WellbeingResource>;
+  /** Publish a whole month (pack, videos and sessions); an earlier pack for that month is archived. Returns the pack id. */
+  importWellbeingPack(p: WellbeingPackImport): Promise<string>;
+  /** Admin: upload a monthly pack (PDF); returns a storage reference */
+  uploadWellbeingFile(resourceId: string, file: File): Promise<string>;
+
+  // development (People › Development)
+  /** tiers, focus areas, courses (active and inactive) and pathway links */
+  getDevCatalogue(): Promise<DevCatalogue>;
+  /** enrolments the signed-in person can see: their own, their reporting line's (Manager), everyone's (Admin/HR) */
+  listDevEnrolments(): Promise<DevEnrolment[]>;
+  listDevEvents(enrolmentIds: string[]): Promise<DevEnrolmentEvent[]>;
+  listDevPathwayAssignments(): Promise<DevPathwayAssignment[]>;
+  /** target pathway for each person the signed-in person can see */
+  listDevTargets(): Promise<Record<string, string | null>>;
+  devEnrolSelf(courseId: string): Promise<string>;
+  devAssignCourses(profileIds: string[], courseIds: string[], due: string | null, note: string | null): Promise<DevAssignResult>;
+  devAssignPathway(profileIds: string[], tierId: string, due: string | null, note: string | null): Promise<DevAssignResult>;
+  devStart(enrolmentId: string): Promise<void>;
+  /** upload a certificate (PDF or photo); returns a storage reference for devSubmit */
+  devUploadCertificate(enrolmentId: string, file: File): Promise<string>;
+  devSubmit(enrolmentId: string, evidence: { url: string | null; file: string | null; note: string | null }): Promise<void>;
+  devVerify(enrolmentId: string, approve: boolean, comment: string | null): Promise<void>;
+  devSetDueDate(enrolmentId: string, due: string | null, comment: string | null): Promise<void>;
+  devWithdraw(enrolmentId: string, comment: string | null): Promise<void>;
+  devSetTier(profileId: string, tierId: string | null): Promise<void>;
+  /** Admin/HR: add or edit a course (deactivate with is_active=false; never deleted) */
+  saveDevCourse(c: Partial<DevCourse>): Promise<DevCourse>;
+  saveDevFocusArea(name: string): Promise<DevFocusArea>;
+  /** Admin/HR: add a course to a pathway, change core/elective or order, or remove it (archived_at) */
+  saveDevPathwayCourse(pc: Pick<DevPathwayCourse, 'tier_id' | 'course_id'> & Partial<DevPathwayCourse>): Promise<DevPathwayCourse>;
+
   // QR page and tags
   /** what a scaff tag's QR code shows (no sign-in needed unless an Admin requires it) */
   getPublicScaffold(token: string): Promise<PublicScaffoldResult>;
@@ -218,6 +274,22 @@ export interface Api {
   publishScaffoldChecklist(sections: ChecklistSection[], changeNote?: string): Promise<ScaffoldChecklist>;
   /** can the signed-in user sign off inspections, and with which licence class */
   myInspectorStatus(): Promise<{ ok: boolean; licenceClass: LicenceClass | null; reason?: string }>;
+
+  // customisation
+  /** every module with its name, order and on/off switch */
+  listModules(): Promise<AppModule[]>;
+  /** Admin: rename, reorder, hide from the menu or switch off */
+  saveModule(m: Pick<AppModule, 'key'> & Partial<AppModule>): Promise<AppModule>;
+  /** the signed-in person's level in every module */
+  myModuleLevels(): Promise<ModuleLevels>;
+  listAccessProfiles(): Promise<AccessProfile[]>;
+  /** Admin: create or edit a profile; archive with archived_at (never delete) */
+  saveAccessProfile(p: Partial<AccessProfile>): Promise<AccessProfile>;
+  listCustomFields(entity?: CustomEntity): Promise<CustomField[]>;
+  /** Admin/HSET: create or edit (archive with archived_at); the key never changes */
+  saveCustomField(f: Partial<CustomField>): Promise<CustomField>;
+  /** Admin/HSET: run the due soon / overdue / expiring checks now; returns alerts sent */
+  runScheduledWorkflows(): Promise<number>;
 
   // branding
   getSettings(): Promise<AppSettings>;
