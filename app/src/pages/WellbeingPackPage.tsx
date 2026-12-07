@@ -45,7 +45,7 @@ export default function WellbeingPackPage() {
       ) : (
         // A pack uploaded as a file or link only
         <div className="card p-5">
-          <p className="text-xs font-bold uppercase tracking-wider text-ocean">{pack.month ? monthName(pack.month) : ''}</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-coast-tide">{pack.month ? monthName(pack.month) : ''}</p>
           <h1 className="mt-1 text-3xl">{pack.title}</h1>
           {pack.summary && <p className="mt-2 whitespace-pre-line text-steel-700">{pack.summary}</p>}
           <div className="mt-4 flex flex-wrap gap-2">
@@ -120,7 +120,7 @@ export function ImportPackModal({ existing, onClose }: { existing: WellbeingReso
               </div>
             )}
             {check.pack && (
-              <div className="flex flex-wrap items-center justify-between gap-2 border-l-4 border-ocean bg-ocean-tint p-3 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-l-4 border-coast-teal bg-coast-mist p-3 text-sm">
                 <span>
                   <b>{monthName(check.pack.month)}: {check.pack.main_topic}.</b>{' '}
                   {plural(check.pack.videos?.length ?? 0, 'video')}, {plural(check.pack.online_sessions?.length ?? 0, 'online session')} and {plural(check.pack.in_person_sessions?.length ?? 0, 'R&R session')}.

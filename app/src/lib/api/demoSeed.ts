@@ -8,6 +8,7 @@ import type {
 import { STARTER_CHECKLIST } from '../scaffoldLogic';
 import OPS_TEMPLATES from './opsTemplates.json';
 import { buildDevSeed, type DevDemoDb } from './devDemoSeed';
+import { buildCheckinSeed, buildSurveySeed, type SurveyDemoDb } from './wellbeingDemoSeed';
 
 export interface DemoDb {
   organizations: Organization[];
@@ -52,6 +53,7 @@ export interface DemoDb {
   ruleRuns?: string[];
   assetServices: AssetService[];
   checkins: WellbeingCheckin[];
+  wellbeingSurvey: SurveyDemoDb;
   wellbeingResources: WellbeingResource[];
   dev: DevDemoDb;
 }
@@ -442,6 +444,7 @@ export function buildDemoSeed(): DemoDb {
       { key: 'ticket_types', name: 'Tickets & Licences', description: 'High-risk work licences, inductions, training', visible_to_contractors: true, is_system: true },
       { key: 'cost_codes', name: 'Cost Codes', description: 'Commercial cost codes (internal only)', visible_to_contractors: false, is_system: true },
       { key: 'vehicle_types', name: 'Vehicle Types', description: 'Types used in the vehicle register', visible_to_contractors: true, is_system: true },
+      { key: 'wellbeing_areas', name: 'Wellbeing survey work areas', description: 'Areas people choose in the monthly wellbeing survey. Results only show for an area with 5 or more responses.', visible_to_contractors: true, is_system: true },
       { key: 'critical_risks', name: 'Critical Risks', description: 'BCS critical risks BCS-CR-01 to 08', visible_to_contractors: true, is_system: true },
       { key: 'leadership_activities', name: 'Field Leadership Activities', description: 'Activity types for field leadership records', visible_to_contractors: true, is_system: true },
     ],
@@ -451,6 +454,7 @@ export function buildDemoSeed(): DemoDb {
       ...lv('vehicle_types', ['Ute', 'Light Vehicle', 'Truck', 'HIAB Truck', 'Trailer', 'Bus', 'Forklift', 'EWP']),
       ...lv('leadership_activities', ['Critical control verification (CCV)', 'Site safety walk', 'Safety interaction / conversation', 'Toolbox talk', 'Pre-start meeting', 'Scaffold inspection observation', 'Critical risk control verification', 'Audit']),
       ...lv('critical_risks', ['Falls from Height', 'Temporary Structural Collapse', 'Dropped or Uncontrolled Objects', 'Electricity', 'Vehicles and Mobile Plant', 'Confined Spaces', 'Heat Illness', 'Isolation and Unexpected Plant Start-up'], ['BCS-CR-01', 'BCS-CR-02', 'BCS-CR-03', 'BCS-CR-04', 'BCS-CR-05', 'BCS-CR-06', 'BCS-CR-07', 'BCS-CR-08']),
+      ...lv('wellbeing_areas', ['Field and site crews', 'Workshop and yard', 'Office and support']),
       ...lv('severity_levels', ['Low', 'Medium', 'High', 'Critical'], ['L', 'M', 'H', 'C']),
       ...lv('plant_categories', ['Excavator', 'Wheel Loader', 'Dozer', 'Grader', 'Roller / Compactor', 'Water Cart', 'Light Vehicle', 'Elevating Work Platform', 'Crane'], ['EX', 'WL', 'DZ', 'GR', 'RC', 'WC', 'LV', 'EWP', 'CR']),
       ...lv('hazard_categories', ['Working at Heights', 'Mobile Plant Interaction', 'Excavation / Trenching', 'Underground Services', 'Manual Handling', 'Heat Stress / Fatigue', 'Confined Space', 'Electrical']),
@@ -636,7 +640,8 @@ export function buildDemoSeed(): DemoDb {
       svc('as-5', 'el-1', 'test_tag', -130, 'Spark Test & Tag', 'Passed; tag 22-1180.', 'pass'),
       svc('as-6', 'ld-1', 'inspection', -60, null, 'No damage; label readable.', 'pass'),
     ],
-    checkins: [],
+    checkins: buildCheckinSeed(),
+    wellbeingSurvey: buildSurveySeed(),
     dev: buildDevSeed(),
     wellbeingResources: [
       res('wr-1', 'support', 'MATES in Construction', 'Free, confidential support for construction workers and their families, 24 hours a day. Talk to someone who knows the industry.', { phone: '1300 642 111', url: 'https://mates.org.au', sort_order: 1 }),

@@ -6,7 +6,7 @@ import type {
   Scaffold, ScaffoldChecklist, ChecklistSection, ScaffoldDefect, ScaffoldInspection, ScaffoldInspectionInput, LicenceClass,
   WorkflowModule, WorkflowPipeline, WorkflowRule, WorkflowTrigger, RecordApproval, RecordEvent, RecordRow,
   AppModule, AccessProfile, CustomField, CustomEntity, ModuleLevels,
-  AssetService, WellbeingCheckin, WellbeingCheckinInput, WellbeingResource, TeamWellbeingSummary, WellbeingPackImport,
+  AssetService, WellbeingCheckin, WellbeingCheckinInput, WellbeingResource, TeamWellbeingSummary, WellbeingPackImport, WellbeingSurveyInput, WellbeingSurveyResults,
   DevCatalogue, DevEnrolment, DevEnrolmentEvent, DevPathwayAssignment, DevAssignResult, DevCourse, DevFocusArea, DevPathwayCourse,
 } from '../types';
 
@@ -211,6 +211,12 @@ export interface Api {
   submitCheckin(input: WellbeingCheckinInput): Promise<WellbeingCheckin>;
   /** Manager+: counts only, and only for teams of 5 or more */
   teamWellbeingSummary(): Promise<TeamWellbeingSummary>;
+  /** has the signed-in person done this month's survey? */
+  wellbeingSurveyDone(): Promise<boolean>;
+  /** anonymous: the answers carry no name */
+  submitWellbeingSurvey(input: WellbeingSurveyInput): Promise<void>;
+  /** Admin: counts only, nothing for a group under 5 */
+  wellbeingSurveyResults(month: string, area?: string | null): Promise<WellbeingSurveyResults>;
   listWellbeingResources(): Promise<WellbeingResource[]>;
   /** Admin: add or edit a support line, monthly pack or session (archive with archived_at) */
   saveWellbeingResource(r: Partial<WellbeingResource>): Promise<WellbeingResource>;

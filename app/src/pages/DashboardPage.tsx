@@ -1,6 +1,6 @@
 import { clsx } from 'clsx';
 import {
-  ArrowRight, BarChart3, CheckCircle2, CheckSquare, ChevronDown, GraduationCap, HeartPulse, ListChecks, TrendingUp, Truck, UserPlus, Users, type LucideIcon,
+  ArrowRight, BarChart3, CheckCircle2, CheckSquare, ClipboardList, ChevronDown, GraduationCap, HeartPulse, ListChecks, TrendingUp, Truck, UserPlus, Users, type LucideIcon,
 } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -36,7 +36,7 @@ interface Item {
   sub?: string;
   badge?: { label: string; color: BadgeColor };
   to: string;
-  tone?: 'ocean' | 'red';
+  tone?: 'coast' | 'red';
   onOpen?: () => void;
 }
 
@@ -62,7 +62,7 @@ export default function DashboardPage() {
   const [raising, setRaising] = useState(false);
 
   const { data, reload } = useAsync(async () => {
-    const [projects, tickets, orgs, jobRoles, approvals, actions, people, assets, checkins, courses, dev, notes, profiles] = await Promise.all([
+    const [projects, tickets, orgs, jobRoles, approvals, actions, people, assets, checkins, courses, dev, notes, profiles, surveyDone] = await Promise.all([
       api.listProjects().catch(() => []),
       api.listTickets().catch(() => []),
       api.listOrganizations().catch(() => []),
@@ -76,8 +76,9 @@ export default function DashboardPage() {
       can('development') ? api.listDevEnrolments().catch(() => []) : Promise.resolve([]),
       api.listNotifications().catch(() => []),
       isAdmin ? api.listProfiles().catch(() => []) : Promise.resolve([]),
+      can('wellbeing', 2) ? api.wellbeingSurveyDone().catch(() => true) : Promise.resolve(true),
     ]);
-    return { projects, tickets, orgs, jobRoles, approvals, actions, people, assets, checkins, courses, dev, notes, profiles };
+    return { projects, tickets, orgs, jobRoles, approvals, actions, people, assets, checkins, courses, dev, notes, profiles, surveyDone };
   }, []);
 
   const me = profile?.id;
@@ -89,8 +90,18 @@ export default function DashboardPage() {
   // ---- To do today: mine -------------------------------------------------
   const myOpen = (data?.actions ?? []).filter((a) => a.assignee_id === me && a.status === 'open');
   const todo: Item[] = [];
-  if (data && can('wellbeing', 2) && !data.checkins.some((c) => c.checkin_date === today)) {
-    todo.push({ key: 'checkin', rank: 0, icon: HeartPulse, tone: 'ocean', title: 'Fit-for-work check-in', sub: 'Takes 30 seconds. Only you see your answers.', to: '/wellbeing' });
+  // Daily fatigue check: due once a shift; an amber or red result stays on the list as a reminder of what to do.
+  const lastCheck = data?.checkins.filter((c) => c.checkin_date === today).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+  if (data && can('wellbeing', 2) && !lastCheck) {
+    todo.push({ key: 'checkin', rank: 0, icon: HeartPulse, tone: 'coast', title: 'Daily fatigue check', sub: 'Under a minute. Do it before you drive or operate plant.', to: '/wellbeing' });
+  } else if (lastCheck && lastCheck.result !== 'green') {
+    todo.push({ key: 'checkin-result', rank: 0, icon: HeartPulse, tone: lastCheck.result === 'red' ? 'red' : 'coast',
+      title: lastCheck.result === 'red' ? 'Fatigue check red: talk to your supervisor now' : 'Fatigue check amber: tell your supervisor before safety-critical work',
+      sub: lastCheck.result === 'red' ? "Don't start safety-critical work or drive." : 'Check again halfway through your shift.',
+      badge: { label: lastCheck.result === 'red' ? 'Red' : 'Amber', color: lastCheck.result === 'red' ? 'red' : 'amber' }, to: '/wellbeing' });
+  }
+  if (data && can('wellbeing', 2) && !data.surveyDone) {
+    todo.push({ key: 'survey', rank: 6, icon: ClipboardList, tone: 'coast', title: "This month's wellbeing survey", sub: 'About 5 minutes. Anonymous: your name is not sent with your answers.', to: '/wellbeing/survey' });
   }
   const soonActions = myOpen.filter((a) => (daysUntil(a.due_date) ?? 0) <= 7);
   soonActions.forEach((a) => todo.push({
@@ -112,10 +123,14 @@ export default function DashboardPage() {
 
   // ---- Needs you: people who manage others ------------------------------
   const needs: Item[] = [];
-  (data?.notes ?? []).filter((n) => n.title === 'Not fit for work' && !n.read_at).forEach((n) => needs.push({
-    key: `n-${n.id}`, rank: 0, date: n.created_at, icon: HeartPulse, tone: 'red', title: 'Not fit for work', sub: n.body ?? undefined,
-    badge: { label: formatDate(n.created_at), color: 'red' }, to: n.link ?? '/people', onOpen: () => void api.markNotificationRead(n.id),
-  }));
+  // Fatigue alerts about my people: red first, then amber. Name and colour only, never the answers.
+  (data?.notes ?? []).filter((n) => (n.title === 'Not fit for work' || n.title === 'Fatigue check: amber') && !n.read_at).forEach((n) => {
+    const red = n.title === 'Not fit for work';
+    needs.push({
+      key: `n-${n.id}`, rank: red ? 0 : 1, date: n.created_at, icon: HeartPulse, tone: red ? 'red' : undefined, title: red ? 'Not fit for work (fatigue check red)' : 'Fatigue check amber',
+      sub: n.body ?? undefined, badge: { label: formatDate(n.created_at), color: red ? 'red' : 'amber' }, to: n.link ?? '/people', onOpen: () => void api.markNotificationRead(n.id),
+    });
+  });
   const inactive = (data?.profiles ?? []).filter((p) => !p.is_active).length;
   if (inactive) needs.push({ key: 'inactive', rank: 1, icon: UserPlus, title: `${plural(inactive, 'account')} waiting for activation`, sub: 'Check who they are and switch them on', to: '/people' });
   (data?.approvals ?? []).forEach((a) => {
@@ -259,9 +274,9 @@ function ItemList({ id, title, items, loading, empty, limit, footer }: {
             <li key={i.key}>
               <Link to={i.to} onClick={i.onOpen}
                 className={clsx('flex min-h-[64px] items-center gap-3 px-4 py-3',
-                  i.tone === 'ocean' ? 'border-l-[6px] border-ocean bg-ocean-tint hover:bg-white'
+                  i.tone === 'coast' ? 'border-l-[6px] border-coast-teal bg-coast-mist hover:bg-white'
                     : i.tone === 'red' ? 'border-l-[6px] border-red-600 bg-red-50 hover:bg-red-100' : 'hover:bg-steel-50')}>
-                <i.icon className={clsx('h-6 w-6 shrink-0', i.tone === 'ocean' ? 'text-ocean' : i.tone === 'red' ? 'text-red-700' : 'text-steel-600')} />
+                <i.icon className={clsx('h-6 w-6 shrink-0', i.tone === 'coast' ? 'text-coast-tide' : i.tone === 'red' ? 'text-red-700' : 'text-steel-600')} />
                 <span className="min-w-0 flex-1">
                   <span className="block font-bold text-steel-900 [overflow-wrap:anywhere]">{i.title}</span>
                   {i.sub && <span className="block truncate text-sm text-steel-600">{i.sub}</span>}

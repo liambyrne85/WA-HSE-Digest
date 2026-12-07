@@ -17,6 +17,22 @@ export function BrandLockup({ dark = true, size = 'md' }: { dark?: boolean; size
   return <span className={clsx('inline-block shrink-0', svgBox, h)} dangerouslySetInnerHTML={{ __html: dark ? LOGO_DARK : LOGO_LIGHT }} />;
 }
 
+/**
+ * BCS WELL-BEING (program sub-brand). The BCS part is the master logo exactly as supplied; WELL-BEING sits
+ * under it on one line, in Archivo Black capitals, the same width as the BCS letters. Clear space is a quarter
+ * of a letter's height on every side. Minimum 160 px wide.
+ * on="dark": white lettering, for Deep Tide or Graphite. on="light": Graphite BCS with Deep Tide WELL-BEING, for White or Salt Mist.
+ */
+export function WellbeingLockup({ on = 'dark', className }: { on?: 'dark' | 'light'; className?: string }) {
+  // The BCS letters run from x 176.4 to 635.47 and sit between y 30 and 150 in the master file (viewBox 665.47 × 180).
+  const svg = (on === 'dark' ? LOGO_DARK : LOGO_LIGHT)
+    .replace('viewBox="0 0 665.47 180.00"', 'viewBox="0 0 665.47 228.00"')
+    .replace('aria-label="BCS"', 'aria-label="BCS Well-being"')
+    .replace('<title>BCS</title>', '<title>BCS Well-being</title>')
+    .replace(/<\/svg>$/, `<text x="176.40" y="196" textLength="459.07" lengthAdjust="spacingAndGlyphs" font-family="'Archivo Black', 'Arial Black', sans-serif" font-size="44" fill="${on === 'dark' ? '#FFFFFF' : '#0E4A52'}">WELL-BEING</text></svg>`);
+  return <span className={clsx('inline-block shrink-0', svgBox, className ?? 'h-16')} dangerouslySetInnerHTML={{ __html: svg }} />;
+}
+
 /** The app's name. The brand is BCS; GRIT is the app, named after the BCS values. */
 export const APP_NAME = 'BCS GRIT';
 

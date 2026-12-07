@@ -167,7 +167,7 @@ select tests.assert_count($$select 1 from public.team_wellbeing_summary() where 
 reset role;
 select tests.assert_count($$select 1 from public.notifications where title = 'Not fit for work'
   and user_id in ('71717171-7171-7171-7171-717171717171', '11111111-1111-1111-1111-111111111111', '12121212-1212-1212-1212-121212121212')
-  and body like 'Uma User said they are not fit for work today%' and body not like '%baby%'$$, 3,
+  and body like 'Uma User''s fatigue check is red today%' and body not like '%baby%'$$, 3,
   'not fit for work: the manager and the safety team are told the name only');
 select tests.assert_count($$select 1 from public.notification_outbox where subject = 'Not fit for work'$$, 3, '… by email as well');
 select tests.assert_count($$select 1 from public.audit_log where table_name = 'wellbeing_checkins'$$, 0, 'check-ins are not copied into the history');

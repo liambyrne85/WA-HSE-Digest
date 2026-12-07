@@ -3,6 +3,7 @@ import { CalendarDays, Captions, CirclePlay, Clock, ExternalLink, MapPin, Monito
 import type { ReactNode } from 'react';
 import { TZ, formatDate } from '../../lib/labels';
 import type { PackSupport, WellbeingResource } from '../../lib/types';
+import { WellbeingLockup } from '../layout/BrandMark';
 import { Button } from '../ui';
 
 const tel = (n: string) => `tel:${n.replace(/[^\d+]/g, '')}`;
@@ -18,7 +19,7 @@ function Section({ title, sub, icon, children, count }: { title: string; sub?: s
   return (
     <section>
       <div className="mb-3 flex items-end justify-between gap-3 border-b-2 border-steel-900 pb-2 break-after-avoid">
-        <h2 className="flex items-center gap-2 text-xl text-steel-900">{icon && <span className="text-ocean">{icon}</span>}{title}</h2>
+        <h2 className="flex items-center gap-2 text-xl text-steel-900">{icon && <span className="text-coast-tide">{icon}</span>}{title}</h2>
         {count != null && <span className="text-sm font-bold text-steel-500">{count}</span>}
       </div>
       {sub && <p className="-mt-1 mb-3 text-sm text-steel-600">{sub}</p>}
@@ -29,7 +30,7 @@ function Section({ title, sub, icon, children, count }: { title: string; sub?: s
 
 function DateBlock({ iso }: { iso: string }) {
   return (
-    <div className="flex w-16 shrink-0 flex-col items-center justify-center bg-ocean-tint py-2 text-ocean print:border print:border-ocean">
+    <div className="flex w-16 shrink-0 flex-col items-center justify-center bg-coast-mist py-2 text-coast-tide print:border print:border-coast-teal">
       <span className="text-[11px] font-bold uppercase tracking-wider">{part(iso, { weekday: 'short' })}</span>
       <span className="font-display text-2xl leading-none">{part(iso, { day: 'numeric' })}</span>
       <span className="text-[11px] font-bold uppercase tracking-wider">{part(iso, { month: 'short' })}</span>
@@ -52,7 +53,7 @@ function SessionRow({ s }: { s: WellbeingResource }) {
         </p>
         {facts && <p className="mt-0.5 text-xs text-steel-500">{facts}</p>}
         {s.summary && <p className="mt-1 text-sm text-steel-700">{s.summary}</p>}
-        <div className="mt-1 flex flex-wrap gap-1.5 text-xs font-bold uppercase tracking-wider text-ocean">
+        <div className="mt-1 flex flex-wrap gap-1.5 text-xs font-bold uppercase tracking-wider text-coast-tide">
           {online && c.recording && <span>Recording available</span>}
           {!online && c.family_welcome && <span className="inline-flex items-center gap-1"><Users className="h-3.5 w-3.5" />Partners and kids welcome</span>}
           {!online && c.region && <span className="text-steel-500">{c.region}</span>}
@@ -84,16 +85,17 @@ export function PackView({ pack, sessions, support, preview }: { pack: Wellbeing
   return (
     <article className="pack bg-white text-steel-900">
       {/* Cover */}
-      <header className="bg-ocean px-5 py-8 text-white sm:px-8 sm:py-10 print:py-8">
+      <header className="bg-coast-tide px-5 py-8 text-white sm:px-8 sm:py-10 print:py-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-ocean-tint">BCS Wellbeing pack · {month}</p>
+          <WellbeingLockup on="dark" className="h-14 w-auto" />
           {!preview && <Button variant="onDark" size="sm" className="print:hidden" icon={<Printer className="h-4 w-4" />} onClick={() => window.print()}>Print or save as PDF</Button>}
         </div>
+        <p className="mt-5 text-xs font-bold uppercase tracking-[0.16em] text-coast-mist">Monthly pack · {month}</p>
         <h1 className="mt-3 max-w-3xl text-[2.25rem] leading-[1.05] text-white sm:text-5xl">{c.main_topic || pack.title}</h1>
-        {c.intro && <p className="mt-4 max-w-2xl text-base text-ocean-tint sm:text-lg">{c.intro}</p>}
+        {c.intro && <p className="mt-4 max-w-2xl text-base text-coast-mist sm:text-lg">{c.intro}</p>}
         <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-2 border-t border-white/30 pt-4 text-sm">
           {[[videos.length, videos.length === 1 ? 'video' : 'videos'], [online.length, online.length === 1 ? 'online session' : 'online sessions'], [inPerson.length, 'on your R&R']].map(([n, l]) => (
-            <div key={String(l)} className="flex items-baseline gap-2"><dt className="font-display text-2xl">{n}</dt><dd className="font-semibold text-ocean-tint">{l}</dd></div>
+            <div key={String(l)} className="flex items-baseline gap-2"><dt className="font-display text-2xl">{n}</dt><dd className="font-semibold text-coast-mist">{l}</dd></div>
           ))}
         </dl>
       </header>
@@ -103,8 +105,8 @@ export function PackView({ pack, sessions, support, preview }: { pack: Wellbeing
           <Section title={tips.length === 3 ? 'Three things to try' : 'Things to try'}>
             <ol className="grid gap-3 md:grid-cols-3">
               {tips.map((t, i) => (
-                <li key={i} className="flex gap-3 border-l-[6px] border-ocean bg-ocean-tint p-4 break-inside-avoid">
-                  <span className="font-display text-3xl leading-none text-ocean">{i + 1}</span>
+                <li key={i} className="flex gap-3 border-l-[6px] border-coast-teal bg-coast-mist p-4 break-inside-avoid">
+                  <span className="font-display text-3xl leading-none text-coast-tide">{i + 1}</span>
                   <span className="text-[15px] text-steel-900">{t}</span>
                 </li>
               ))}
@@ -116,8 +118,8 @@ export function PackView({ pack, sessions, support, preview }: { pack: Wellbeing
           <Section title="Watch" icon={<CirclePlay className="h-6 w-6" />} sub="Short videos you can watch on your phone at camp or at home." count={videos.length}>
             <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {videos.map((v, i) => (
-                <li key={i} className="flex flex-col border border-steel-200 border-t-4 border-t-ocean bg-white p-4 break-inside-avoid">
-                  {v.topic && <p className="text-xs font-bold uppercase tracking-wider text-ocean">{v.topic}</p>}
+                <li key={i} className="flex flex-col border border-steel-200 border-t-4 border-t-coast-teal bg-white p-4 break-inside-avoid">
+                  {v.topic && <p className="text-xs font-bold uppercase tracking-wider text-coast-tide">{v.topic}</p>}
                   <p className="mt-1 text-[17px] font-bold leading-snug">{v.title}</p>
                   <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-steel-600">
                     {[v.source, v.minutes ? `${v.minutes} min` : null].filter(Boolean).join(' · ')}
@@ -151,12 +153,12 @@ export function PackView({ pack, sessions, support, preview }: { pack: Wellbeing
           <Section title="Need to talk?" icon={<Phone className="h-6 w-6" />} sub="Free and confidential. You can call for yourself or about a mate.">
             <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
               {(lines as (PackSupport & { crisis?: boolean })[]).map((l, i) => (
-                <li key={i} className={clsx('border-2 bg-white p-3 break-inside-avoid', l.crisis ? 'border-red-600' : 'border-ocean')}>
+                <li key={i} className={clsx('border-2 bg-white p-3 break-inside-avoid', l.crisis ? 'border-red-600' : 'border-coast-teal')}>
                   <a href={l.phone ? tel(l.phone) : l.url ?? undefined} className="flex items-center gap-3">
-                    <Phone className={clsx('h-5 w-5 shrink-0', l.crisis ? 'text-red-600' : 'text-ocean')} />
+                    <Phone className={clsx('h-5 w-5 shrink-0', l.crisis ? 'text-red-600' : 'text-coast-tide')} />
                     <span className="min-w-0">
                       <span className="block font-bold">{l.name}</span>
-                      {l.phone && <span className={clsx('block whitespace-nowrap font-display text-lg', l.crisis ? 'text-red-700' : 'text-ocean')}>{l.phone}</span>}
+                      {l.phone && <span className={clsx('block whitespace-nowrap font-display text-lg', l.crisis ? 'text-red-700' : 'text-coast-tide')}>{l.phone}</span>}
                       {l.summary && <span className="block text-sm text-steel-600">{l.summary}</span>}
                     </span>
                   </a>

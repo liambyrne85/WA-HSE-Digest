@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Api, ImportResult, Session } from './types';
-import type { RecordEvent, AssetService, WellbeingCheckin, WellbeingResource, TeamWellbeingSummary,
+import type { RecordEvent, AssetService, WellbeingCheckin, WellbeingResource, TeamWellbeingSummary, WellbeingSurveyResults,
   DevCourse, DevEnrolment, DevEnrolmentEvent, DevFocusArea, DevPathwayAssignment, DevPathwayCourse, DevTier, DevAssignResult } from '../types';
 type RecordDetailEvents = RecordEvent[];
 import type {
@@ -10,6 +10,7 @@ import type {
   AppModule, AccessProfile, CustomField, ModuleLevels,
 } from '../types';
 import { newId } from '../id';
+import { perthToday } from '../labels';
 
 function unwrap<T>(res: { data: T | null; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message);
@@ -524,6 +525,17 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
     async teamWellbeingSummary() {
       const rows = unwrap(await sb.rpc('team_wellbeing_summary')) as TeamWellbeingSummary[] | TeamWellbeingSummary;
       return (Array.isArray(rows) ? rows[0] : rows) ?? { team_size: 0, checked_in_today: null, checked_in_7_days: null, not_fit_7_days: null };
+    },
+    async wellbeingSurveyDone() {
+      const month = `${perthToday().slice(0, 7)}-01`;
+      const rows = unwrap(await sb.from('wellbeing_survey_completions').select('survey_month').eq('profile_id', await uid()).eq('survey_month', month)) as unknown[];
+      return rows.length > 0;
+    },
+    async submitWellbeingSurvey(input) {
+      unwrap(await sb.rpc('submit_wellbeing_survey', { p: input }));
+    },
+    async wellbeingSurveyResults(month, area) {
+      return unwrap(await sb.rpc('wellbeing_survey_results', { p_month: month, p_area: area ?? null })) as WellbeingSurveyResults;
     },
     async listWellbeingResources() {
       return unwrap(await sb.from('wellbeing_resources').select('*').order('sort_order').order('starts_at', { nullsFirst: true })) as WellbeingResource[];

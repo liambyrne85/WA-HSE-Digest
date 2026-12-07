@@ -731,23 +731,82 @@ export interface TagPrint {
 }
 
 // ---- Wellbeing ---------------------------------------------------------------
+export type FatigueResult = 'green' | 'amber' | 'red';
+export type Sleep24 = 'lt5' | '5to7' | '7plus';
+export type Sleep48 = 'lt12' | '12plus';
+/** Daily fatigue check (D1 to D6). Answers are private to the person; the result is worked out by the database. */
 export interface WellbeingCheckin {
   id: string;
   profile_id: string;
   checkin_date: string;
+  /** false when the result is red */
   fit_for_work: boolean;
-  /** 1 (fresh) – 5 (exhausted) */
-  fatigue: number | null;
-  /** 1 (light) – 5 (too much) */
-  workload: number | null;
-  /** 1 (low) – 5 (great) */
-  mood: number | null;
-  sleep_hours: number | null;
+  /** D1 sleep in the last 24 hours */
+  sleep_24h: Sleep24 | null;
+  /** D2 sleep in the last 48 hours */
+  sleep_48h: Sleep48 | null;
+  /** D3 Samn-Perelli: 1 fully alert … 7 completely exhausted */
+  alertness: number | null;
+  /** D4 awake longer by the end of the shift than slept in the last 48 hours */
+  awake_longer: boolean | null;
+  /** D5 anything else affecting the ability to work safely */
+  other_factor: boolean | null;
+  /** D6 amber or red only: up to 3 */
+  causes: string[];
+  result: FatigueResult;
+  /** earlier quick check-in (before the fatigue check) */
+  fatigue?: number | null;
+  workload?: number | null;
+  mood?: number | null;
+  sleep_hours?: number | null;
   note: string | null;
   project_id: string | null;
   created_at: string;
 }
-export type WellbeingCheckinInput = Pick<WellbeingCheckin, 'fit_for_work' | 'fatigue' | 'workload' | 'mood' | 'sleep_hours' | 'note' | 'project_id'>;
+export type WellbeingCheckinInput = Pick<WellbeingCheckin, 'sleep_24h' | 'sleep_48h' | 'alertness' | 'awake_longer' | 'other_factor' | 'causes'>;
+
+/** Monthly wellbeing survey (M1 to M11). Anonymous: no name is sent with the answers. */
+export interface WellbeingSurveyInput {
+  /** M1: a work area, or null for "Prefer not to say" */
+  area: string | null;
+  work_patterns: string[];
+  /** M3 a to j: 1 strongly disagree … 5 strongly agree */
+  m3: number[];
+  harms: string[];
+  /** M5, M6: 1 never … 5 almost always */
+  stress: number;
+  drained: number;
+  /** M7: 1 excellent … 5 poor */
+  health: number;
+  support_areas: string[];
+  knows_support: 'yes' | 'not_sure' | 'no';
+  one_change: string | null;
+  anything_else: string | null;
+}
+export type Counts = Record<string, number>;
+/** Survey results for Admin: counts only, nothing for a group under 5 responses. */
+export interface WellbeingSurveyResults {
+  month: string;
+  total: number;
+  /** work areas with 5 or more responses */
+  areas: { area: string; responses: number }[];
+  /** responses from smaller areas, counted only in the whole-company figures */
+  merged: number;
+  group: string;
+  responses: number;
+  hidden: boolean;
+  months: { month: string; responses: number }[];
+  work_patterns?: Counts;
+  m3?: Counts[];
+  harms?: Counts;
+  stress?: Counts;
+  drained?: Counts;
+  health?: Counts;
+  support_areas?: Counts;
+  knows_support?: Counts;
+  comments?: string[];
+  other?: string[];
+}
 export interface WellbeingResource {
   id: string;
   kind: 'support' | 'pack' | 'session';
@@ -830,7 +889,13 @@ export interface TeamWellbeingSummary {
   /** null when the team is under 5 people (kept private) */
   checked_in_today: number | null;
   checked_in_7_days: number | null;
+  /** red results, last 7 days */
   not_fit_7_days: number | null;
+  checks_30_days?: number | null;
+  amber_30_days?: number | null;
+  red_30_days?: number | null;
+  /** most common D6 causes, last 30 days */
+  top_causes?: string[] | null;
 }
 
 // ---- People › Development (leadership pathways; courses are links to an outside provider) ----

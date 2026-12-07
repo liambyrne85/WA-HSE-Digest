@@ -29,6 +29,7 @@ import OrgChartPage from './pages/OrgChartPage';
 import AccessControlPage from './pages/admin/AccessControlPage';
 import WellbeingPage, { WellbeingManagePage } from './pages/WellbeingPage';
 import WellbeingPackPage from './pages/WellbeingPackPage';
+import WellbeingSurveyPage, { WellbeingSurveyResultsPage } from './pages/WellbeingSurveyPage';
 import DevelopmentPage from './pages/DevelopmentPage';
 import DevelopmentPersonPage from './pages/DevelopmentTeam';
 import ActionsPage from './pages/ActionsPage';
@@ -118,6 +119,8 @@ export default function App() {
         <Route path="/hazards" element={<RequireModule module="safety_event"><ModulePage key="hazards" module="safety_event" view={HAZARDS} /></RequireModule>} />
         <Route path="/wellbeing" element={<RequireModule module="wellbeing"><WellbeingPage /></RequireModule>} />
         <Route path="/wellbeing/manage" element={<RequireModule module="wellbeing" min={4}><WellbeingManagePage /></RequireModule>} />
+        <Route path="/wellbeing/survey" element={<RequireModule module="wellbeing" min={2}><WellbeingSurveyPage /></RequireModule>} />
+        <Route path="/wellbeing/survey/results" element={<RequireModule module="wellbeing" min={4}><WellbeingSurveyResultsPage /></RequireModule>} />
         <Route path="/wellbeing/pack" element={<RequireModule module="wellbeing"><WellbeingPackPage /></RequireModule>} />
         <Route path="/wellbeing/pack/:month" element={<RequireModule module="wellbeing"><WellbeingPackPage /></RequireModule>} />
         <Route path="/dfr" element={<RequireModule module="daily_field_report"><ModulePage key="daily_field_report" module="daily_field_report" /></RequireModule>} />

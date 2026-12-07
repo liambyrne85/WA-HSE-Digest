@@ -18,7 +18,7 @@ export interface QuickAction {
   /** the single orange call to action (BCS: one accent per screen) */
   accent?: boolean;
   /** section colour (Wellbeing is Ocean) */
-  tone?: 'ocean';
+  tone?: 'coast';
 }
 
 /** Every tile an Admin can put on Home. */
@@ -27,7 +27,7 @@ export const TILES: QuickAction[] = [
   { key: 'new_prestart', label: 'Start a pre-start', description: 'Plant, vehicle, ladder or electrical', to: '/prestart?new=1', icon: Wrench, module: 'plant_prestart', min: 2 },
   { key: 'raise_action', label: 'Raise an action', description: 'Assign a follow-up to someone', to: '/actions?new=1', icon: ListPlus, module: 'action', min: 2 },
   { key: 'hazard', label: 'Report a hazard', description: 'Something that could hurt someone', to: '/hazards?new=1', icon: AlertTriangle, module: 'safety_event', min: 2 },
-  { key: 'checkin', label: 'Wellbeing check-in', description: 'Fit for work today? Support and resources', to: '/wellbeing', icon: HeartPulse, module: 'wellbeing', min: 2, tone: 'ocean' },
+  { key: 'checkin', label: 'Daily fatigue check', description: 'Under a minute, before you start work', to: '/wellbeing', icon: HeartPulse, module: 'wellbeing', min: 2, tone: 'coast' },
   { key: 'scaffolds', label: 'Scaffold register', description: 'Status, inspect, tag defects', to: '/scaffolds', icon: Construction, module: 'scaffold' },
   { key: 'prestart', label: 'Plant register', description: 'Pick an item and check it', to: '/plant', icon: Truck, module: 'plant_prestart', min: 2 },
   { key: 'take5', label: 'Do a Take 5', description: 'Step-back risk check', to: '/risk?new=1', icon: ShieldCheck, module: 'risk_assessment', min: 2 },
@@ -79,5 +79,5 @@ export function quickActionsFor(role: AppRole, settings: Pick<AppSettings, 'home
 /** BCS: Graphite tiles, one Signal Orange call to action with Graphite text. */
 export const tileClass = (t: QuickAction) =>
   t.accent ? 'bg-hivis-500 text-steel-900 hover:bg-hivis-400'
-    : t.tone === 'ocean' ? 'bg-ocean text-white hover:bg-ocean-deep'
+    : t.tone === 'coast' ? 'bg-coast-tide text-white hover:bg-coast-teal'
     : 'bg-steel-900 text-white hover:bg-steel-700';

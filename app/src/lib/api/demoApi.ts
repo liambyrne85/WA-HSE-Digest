@@ -1,6 +1,8 @@
 import type { Api, DemoAccount, Session } from './types';
 import { buildDemoSeed, seedLevel, type DemoDb } from './demoSeed';
 import { buildDevSeed } from './devDemoSeed';
+import { buildSurveySeed } from './wellbeingDemoSeed';
+import { fatigueResult, monthStart } from '../wellbeing';
 import { computeSummary, MODULE_PREFIX, nextStatus, recordDateFor, resolveSubmitStatus, ruleRecord } from '../recordsLogic';
 import { addDays, formatDate, perthToday } from '../labels';
 import { bestScaffoldLicence, checklistItems, failedCount, inspectionProblem, licenceRank, liveStatus, nextDueFor } from '../scaffoldLogic';
@@ -15,7 +17,7 @@ import type {
  * policies so each role sees what it would see in production. It is NOT a
  * security boundary — production access control lives in Postgres RLS.
  */
-const DB_KEY = 'fieldops-demo-db-v16';
+const DB_KEY = 'fieldops-demo-db-v17';
 const SESSION_KEY = 'fieldops-demo-session';
 
 // A tiny signature image for the seeded inspections.
@@ -164,6 +166,7 @@ export function createDemoApi(): Api {
     return out;
   };
   const myTeam = () => teamOf(session?.userId);
+  const survey = () => (db.wellbeingSurvey ??= buildSurveySeed());
   const inMyTeam = (pid: string | null | undefined) => !!pid && myTeam().includes(pid);
   const lineManagerOf = (pid: string | null | undefined) => {
     const p = db.profiles.find((x) => x.id === pid);
@@ -1809,26 +1812,32 @@ export function createDemoApi(): Api {
       return delay(row);
     },
 
-    // ---- wellbeing (check-ins are private: only the person sees their own) ----
+    // ---- wellbeing (fatigue checks are private: only the person sees their own; the survey is anonymous) ----
     async listMyCheckins() {
       return delay((db.checkins ?? []).filter((c) => c.profile_id === session?.userId).sort((a, b) => b.created_at.localeCompare(a.created_at)));
     },
     async submitCheckin(input) {
       const m = requireMe();
-      if (lv('wellbeing') < 2) throw new Error("You don't have access to wellbeing check-ins");
-      const row: WellbeingCheckin = { id: uuid(), profile_id: m.id, checkin_date: today(), fit_for_work: input.fit_for_work,
-        fatigue: input.fatigue ?? null, workload: input.workload ?? null, mood: input.mood ?? null, sleep_hours: input.sleep_hours ?? null,
-        note: input.note?.trim() || null, project_id: input.project_id ?? null, created_at: nowIso() };
+      if (lv('wellbeing') < 2) throw new Error("You don't have access to the fatigue check");
+      const result = fatigueResult(input);
+      if (!result) throw new Error('Answer every question first');
+      if (input.causes.length > 3) throw new Error('Choose up to 3');
+      const row: WellbeingCheckin = { id: uuid(), profile_id: m.id, checkin_date: today(), sleep_24h: input.sleep_24h, sleep_48h: input.sleep_48h,
+        alertness: input.alertness, awake_longer: input.awake_longer, other_factor: input.other_factor, causes: result === 'green' ? [] : input.causes,
+        result, fit_for_work: result !== 'red', note: null, project_id: null, created_at: nowIso() };
       db.checkins = db.checkins ?? [];
       db.checkins.push(row);
-      if (!row.fit_for_work) {
-        const msg = `${m.full_name} said they are not fit for work today (${fmt(row.checkin_date)}). Contact them before they start work.`;
-        const who = new Set<string>();
+      if (result !== 'green') {
+        const day = fmt(row.checkin_date);
         const lm = lineManagerOf(m.id);
-        if (lm) who.add(lm);
-        db.profiles.filter((p) => p.is_active && levelFor(p, 'safety_event') >= 4).forEach((p) => who.add(p.id));
+        const safety = db.profiles.filter((p) => p.is_active && levelFor(p, 'safety_event') >= 4).map((p) => p.id);
+        const who = new Set<string>(result === 'red' ? [...(lm ? [lm] : []), ...safety] : lm ? [lm] : safety);
         who.delete(m.id);
-        who.forEach((uid) => db.notifications.unshift({ id: uuid(), user_id: uid, title: 'Not fit for work', body: msg, link: `/people/${m.id}`, read_at: null, created_at: nowIso() }));
+        const title = result === 'red' ? 'Not fit for work' : 'Fatigue check: amber';
+        const msg = result === 'red'
+          ? `${m.full_name}'s fatigue check is red today (${day}). They should not start safety-critical work or drive. Talk to them now about rest, other duties or a lift home.`
+          : `${m.full_name}'s fatigue check is amber today (${day}). Agree controls before they start safety-critical work, such as extra breaks, task rotation, a buddy check or no long solo drives, and check again halfway through the shift.`;
+        who.forEach((uid) => db.notifications.unshift({ id: uuid(), user_id: uid, title, body: msg, link: `/people/${m.id}`, read_at: null, created_at: nowIso() }));
       }
       commit();
       return delay(row);
@@ -1840,11 +1849,67 @@ export function createDemoApi(): Api {
       if (n < 5) return delay({ team_size: n, checked_in_today: null, checked_in_7_days: null, not_fit_7_days: null });
       const rows = (db.checkins ?? []).filter((c) => team.includes(c.profile_id));
       const since = addDays(today(), -6);
+      const month = rows.filter((c) => c.checkin_date > addDays(today(), -30));
+      const causes = new Map<string, number>();
+      month.forEach((c) => c.causes.forEach((k) => causes.set(k, (causes.get(k) ?? 0) + 1)));
       return delay({
         team_size: n,
         checked_in_today: new Set(rows.filter((c) => c.checkin_date === today()).map((c) => c.profile_id)).size,
         checked_in_7_days: new Set(rows.filter((c) => c.checkin_date >= since).map((c) => c.profile_id)).size,
-        not_fit_7_days: rows.filter((c) => c.checkin_date >= since && !c.fit_for_work).length,
+        not_fit_7_days: rows.filter((c) => c.checkin_date >= since && c.result === 'red').length,
+        checks_30_days: month.length,
+        amber_30_days: month.filter((c) => c.result === 'amber').length,
+        red_30_days: month.filter((c) => c.result === 'red').length,
+        top_causes: [...causes.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 3).map(([k]) => k),
+      });
+    },
+    async wellbeingSurveyDone() {
+      const m = requireMe();
+      return delay(survey().completions.some((c) => c.profile_id === m.id && c.survey_month === monthStart(today())));
+    },
+    async submitWellbeingSurvey(input) {
+      const m = requireMe();
+      if (lv('wellbeing') < 2) throw new Error("You don't have access to the wellbeing survey");
+      const month = monthStart(today());
+      const sv = survey();
+      if (sv.completions.some((c) => c.profile_id === m.id && c.survey_month === month)) throw new Error("You've already done this month's survey. Thank you.");
+      if (input.area && !db.lookupValues.some((v) => v.list_key === 'wellbeing_areas' && v.label === input.area && v.is_active)) throw new Error('Choose a work area from the list');
+      if (input.m3.length !== 10 || input.m3.some((x) => !(x >= 1 && x <= 5))) throw new Error('Answer every statement in question 3');
+      if (!input.work_patterns.length || !input.harms.length || !input.support_areas.length || input.support_areas.length > 3) throw new Error('Answer every question');
+      if (![input.stress, input.drained, input.health].every((x) => x >= 1 && x <= 5)) throw new Error('Answer every question');
+      sv.completions.push({ profile_id: m.id, survey_month: month });
+      // No person and no time is kept with the answers.
+      sv.responses.push({ ...input, one_change: input.one_change?.trim() || null, anything_else: input.anything_else?.trim() || null, id: uuid(), survey_month: month });
+      commit();
+      return delay(undefined);
+    },
+    async wellbeingSurveyResults(monthIn, areaIn) {
+      if (lv('wellbeing') < 4) throw new Error('Only Admin can see the survey results');
+      const month = monthStart(monthIn || today());
+      const all = survey().responses.filter((x) => x.survey_month === month);
+      const areaOf = (x: { area: string | null }) => x.area ?? 'Prefer not to say';
+      const byArea = new Map<string, number>();
+      all.forEach((x) => byArea.set(areaOf(x), (byArea.get(areaOf(x)) ?? 0) + 1));
+      const areas = [...byArea.entries()].filter(([, c]) => c >= 5).map(([area, responses]) => ({ area, responses })).sort((a, b) => a.area.localeCompare(b.area));
+      const area = areaIn && areas.some((x) => x.area === areaIn) ? areaIn : null;
+      const set = area ? all.filter((x) => areaOf(x) === area) : all;
+      const months = new Map<string, number>();
+      survey().responses.forEach((x) => months.set(x.survey_month, (months.get(x.survey_month) ?? 0) + 1));
+      const base = {
+        month, total: all.length, areas, merged: all.length - areas.reduce((n, a) => n + a.responses, 0), group: area ?? 'Everyone', responses: set.length,
+        months: [...months.entries()].sort((a, b) => b[0].localeCompare(a[0])).map(([m, responses]) => ({ month: m, responses })),
+      };
+      if (set.length < 5) return delay({ ...base, hidden: true });
+      const count = (vals: (string | number)[]) => vals.reduce<Record<string, number>>((o, v) => ({ ...o, [String(v)]: (o[String(v)] ?? 0) + 1 }), {});
+      return delay({
+        ...base, hidden: false,
+        work_patterns: count(set.flatMap((x) => x.work_patterns)),
+        m3: Array.from({ length: 10 }, (_, i) => count(set.map((x) => x.m3[i]!))),
+        harms: count(set.flatMap((x) => x.harms)),
+        stress: count(set.map((x) => x.stress)), drained: count(set.map((x) => x.drained)), health: count(set.map((x) => x.health)),
+        support_areas: count(set.flatMap((x) => x.support_areas)), knows_support: count(set.map((x) => x.knows_support)),
+        comments: set.map((x) => x.one_change).filter((x): x is string => !!x).sort(),
+        other: set.map((x) => x.anything_else).filter((x): x is string => !!x).sort(),
       });
     },
     async listWellbeingResources() {
