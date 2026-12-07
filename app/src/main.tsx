@@ -28,8 +28,14 @@ const router = createRouter([
     ),
   },
 ], import.meta.env.VITE_MEMORY_ROUTER === '1'
-  // Demo / preview: a scanned tag opens …?s={token} (no server-side routes there)
-  ? { initialEntries: [(() => { try { const t = new URLSearchParams(window.location.search).get('s'); return t ? `/s/${t}` : '/'; } catch { return '/'; } })()] }
+  // Demo / preview: a scanned tag opens …?s={token}, the intranet page …?view=wellbeing-info (no server-side routes there)
+  ? { initialEntries: [(() => {
+    try {
+      const q = new URLSearchParams(window.location.search);
+      const t = q.get('s');
+      return t ? `/s/${t}` : q.get('view') === 'wellbeing-info' ? '/wellbeing-info' : '/';
+    } catch { return '/'; }
+  })()] }
   : { basename: import.meta.env.BASE_URL.replace(/\/$/, '') || '/' });
 
 // Offline: cache the app itself (service worker) and send anything saved with no coverage.
