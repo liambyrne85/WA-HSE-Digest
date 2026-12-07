@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Api, ImportResult, Session } from './types';
-import type { RecordEvent, AssetService, WellbeingCheckin, WellbeingResource, TeamWellbeingSummary, WellbeingSurveyResults,
+import type { RecordEvent, AssetService, WellbeingCheckin, WellbeingResource, TeamWellbeingSummary, WellbeingSurveyResults, WellbeingPublic,
   DevCourse, DevEnrolment, DevEnrolmentEvent, DevFocusArea, DevPathwayAssignment, DevPathwayCourse, DevTier, DevAssignResult } from '../types';
 type RecordDetailEvents = RecordEvent[];
 import type {
@@ -536,6 +536,9 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
     },
     async wellbeingSurveyResults(month, area) {
       return unwrap(await sb.rpc('wellbeing_survey_results', { p_month: month, p_area: area ?? null })) as WellbeingSurveyResults;
+    },
+    async wellbeingPublic() {
+      return unwrap(await sb.rpc('wellbeing_public')) as WellbeingPublic;
     },
     async listWellbeingResources() {
       return unwrap(await sb.from('wellbeing_resources').select('*').order('sort_order').order('starts_at', { nullsFirst: true })) as WellbeingResource[];

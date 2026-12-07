@@ -1912,6 +1912,26 @@ export function createDemoApi(): Api {
         other: set.map((x) => x.anything_else).filter((x): x is string => !!x).sort(),
       });
     },
+    async wellbeingPublic() {
+      // Same rules as the database: no dial-in links, files or people; archived items left out.
+      const live = (db.wellbeingResources ?? []).filter((r) => !r.archived_at);
+      const thisMonth = monthStart(today());
+      const packs = live.filter((r) => r.kind === 'pack' && r.month)
+        .sort((a, b) => Number(b.month! <= thisMonth) - Number(a.month! <= thisMonth)
+          || (a.month! <= thisMonth ? b.month!.localeCompare(a.month!) : a.month!.localeCompare(b.month!)));
+      const p = packs[0];
+      const now = Date.now();
+      return delay({
+        support: live.filter((r) => r.kind === 'support').sort((a, b) => Number(b.is_crisis) - Number(a.is_crisis) || a.sort_order - b.sort_order)
+          .map((r) => ({ title: r.title, summary: r.summary, phone: r.phone, url: r.url, is_crisis: r.is_crisis })),
+        pack: p ? { month: p.month!, title: p.title, summary: p.summary, url: p.url, content: { ...(p.content ?? {}), checked_on: undefined } } : null,
+        sessions: live.filter((r) => r.kind === 'session' && r.starts_at && Date.parse(r.starts_at) >= now && Date.parse(r.starts_at) < now + 60 * 864e5)
+          .sort((a, b) => a.starts_at!.localeCompare(b.starts_at!))
+          .map((r) => ({ title: r.title, summary: r.summary, starts_at: r.starts_at!, location: r.location, url: r.url,
+            mode: r.content?.mode ?? null, host: r.content?.host ?? null, minutes: r.content?.minutes ?? null, cost: r.content?.cost ?? null,
+            region: r.content?.region ?? null, family_welcome: r.content?.family_welcome ?? null })),
+      });
+    },
     async listWellbeingResources() {
       if (!me()) return delay([]);
       return delay((db.wellbeingResources ?? []).filter((r) => !r.archived_at || full('wellbeing'))

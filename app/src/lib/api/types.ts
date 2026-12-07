@@ -6,7 +6,7 @@ import type {
   Scaffold, ScaffoldChecklist, ChecklistSection, ScaffoldDefect, ScaffoldInspection, ScaffoldInspectionInput, LicenceClass,
   WorkflowModule, WorkflowPipeline, WorkflowRule, WorkflowTrigger, RecordApproval, RecordEvent, RecordRow,
   AppModule, AccessProfile, CustomField, CustomEntity, ModuleLevels,
-  AssetService, WellbeingCheckin, WellbeingCheckinInput, WellbeingResource, TeamWellbeingSummary, WellbeingPackImport, WellbeingSurveyInput, WellbeingSurveyResults,
+  AssetService, WellbeingCheckin, WellbeingCheckinInput, WellbeingResource, TeamWellbeingSummary, WellbeingPackImport, WellbeingSurveyInput, WellbeingSurveyResults, WellbeingPublic,
   DevCatalogue, DevEnrolment, DevEnrolmentEvent, DevPathwayAssignment, DevAssignResult, DevCourse, DevFocusArea, DevPathwayCourse,
 } from '../types';
 
@@ -218,6 +218,8 @@ export interface Api {
   /** Admin: counts only, nothing for a group under 5 */
   wellbeingSurveyResults(month: string, area?: string | null): Promise<WellbeingSurveyResults>;
   listWellbeingResources(): Promise<WellbeingResource[]>;
+  /** anyone, signed in or not: what the intranet page shows */
+  wellbeingPublic(): Promise<WellbeingPublic>;
   /** Admin: add or edit a support line, monthly pack or session (archive with archived_at) */
   saveWellbeingResource(r: Partial<WellbeingResource>): Promise<WellbeingResource>;
   /** Publish a whole month (pack, videos and sessions); an earlier pack for that month is archived. Returns the pack id. */
