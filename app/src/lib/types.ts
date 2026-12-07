@@ -828,6 +828,15 @@ export interface WellbeingResource {
   /** packs: topic, intro, tips, videos; sessions: online or in person, host, cost */
   content?: WellbeingContent;
 }
+/** Wellbeing information anyone can read (the intranet page): no dial-in links, files or people. */
+export interface WellbeingPublic {
+  support: { title: string; summary: string | null; phone: string | null; url: string | null; is_crisis: boolean }[];
+  pack: { month: string; title: string; summary: string | null; url: string | null; content: WellbeingContent } | null;
+  sessions: {
+    title: string; summary: string | null; starts_at: string; location: string | null; url: string | null;
+    mode: 'online' | 'in_person' | null; host: string | null; minutes: number | null; cost: string | null; region: string | null; family_welcome: boolean | null;
+  }[];
+}
 export interface PackVideo {
   title: string;
   url: string;

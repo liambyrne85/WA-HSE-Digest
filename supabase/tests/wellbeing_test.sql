@@ -114,3 +114,29 @@ select tests.assert_count($$select 1 where (public.wellbeing_survey_results(curr
 select tests.assert_count($$select 1 where (public.wellbeing_survey_results(current_date, 'Field and site crews')->>'responses')::int = 5$$, 1,
   'an area with 5 responses shows on its own');
 reset role;
+
+-- ---------------------------------------------------------------------------
+-- Intranet page: anyone can read it, and it holds only information meant for everyone
+-- ---------------------------------------------------------------------------
+reset role;
+select set_config('request.jwt.claims', '{}', false);
+insert into public.wellbeing_resources (kind, title, phone, is_crisis, sort_order) values ('support', 'Test crisis line', '13 11 14', true, 1);
+insert into public.wellbeing_resources (kind, title, phone, archived_at) values ('support', 'Old line', '1800 000 000', now());
+insert into public.wellbeing_resources (kind, title, month, content, file_path)
+values ('pack', 'Test pack', date_trunc('month', public.perth_today())::date, '{"main_topic":"Sleep","tips":["Rest"],"checked_on":"2026-12-01"}', 'storage:x/y.pdf');
+insert into public.wellbeing_resources (kind, title, starts_at, location, dial_in, content)
+values ('session', 'Test session', now() + interval '3 days', 'Online', 'https://example.com/secret-join', '{"mode":"online"}'),
+       ('session', 'Past session', now() - interval '3 days', 'Online', null, '{}');
+set role anon;
+select tests.assert_count($$select 1 from jsonb_array_elements(public.wellbeing_public()->'support') e where e->>'title' = 'Test crisis line'$$, 1,
+  'signed-out visitors can read the support lines');
+select tests.assert_count($$select 1 from jsonb_array_elements(public.wellbeing_public()->'support') e where e->>'title' = 'Old line'$$, 0,
+  'archived support lines are left out');
+select tests.assert_count($$select 1 where public.wellbeing_public()->'pack'->'content'->>'main_topic' = 'Sleep'$$, 1,
+  'this month''s pack is included');
+select tests.assert_count($$select 1 where public.wellbeing_public()::text like '%secret-join%' or public.wellbeing_public()::text like '%storage:%'
+  or public.wellbeing_public()::text like '%checked_on%'$$, 0, 'no dial-in links, files or internal notes');
+select tests.assert_count($$select 1 from jsonb_array_elements(public.wellbeing_public()->'sessions') e where e->>'title' = 'Past session'$$, 0,
+  'only upcoming sessions');
+select tests.assert_fails($$select * from public.wellbeing_resources$$, 'signed-out visitors still cannot read the table');
+reset role;

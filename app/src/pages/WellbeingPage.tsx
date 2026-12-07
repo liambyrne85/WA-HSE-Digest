@@ -165,7 +165,7 @@ function FatigueCheck({ today, onDone }: { today: WellbeingCheckin | undefined; 
 }
 
 /** "Support and tools for staff": three steps, the topics, and the free external services. */
-function GetHelp() {
+export function GetHelp() {
   return (
     <Card title="Get help" padded={false}>
       <div className="p-4">

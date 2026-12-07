@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Navigate, Route, Routes, useMatch, useNavigate } from 'react-router-dom';
 import PublicScaffoldPage, { AFTER_LOGIN_KEY } from './pages/PublicScaffoldPage';
+import WellbeingInfoPage from './pages/WellbeingInfoPage';
 import { AppShell } from './components/layout/AppShell';
 import { Spinner } from './components/ui';
 import { useAuth } from './contexts/AuthContext';
@@ -69,6 +70,7 @@ const INCIDENTS = { not: 'hazard' as const, title: 'Incidents', noun: 'incident'
 export default function App() {
   const { session, profile, loading } = useAuth();
   const qr = useMatch('/s/:token');
+  const wellbeingInfo = useMatch('/wellbeing-info');
   const nav = useNavigate();
   // Back to the scaffold page a QR code opened, after signing in.
   useEffect(() => {
@@ -80,6 +82,8 @@ export default function App() {
 
   // A scaff tag's QR page: open to anyone (the server decides if a sign-in is needed).
   if (qr?.params.token) return <PublicScaffoldPage token={qr.params.token} />;
+  // Wellbeing for the intranet: open to anyone, made to sit inside a SharePoint page.
+  if (wellbeingInfo) return <WellbeingInfoPage />;
   const sParam = (() => { try { return new URLSearchParams(window.location.search).get('s'); } catch { return null; } })();
   if (sParam && /^[0-9a-f]{32,128}$/.test(sParam)) return <PublicScaffoldPage token={sParam} />;
   if (loading) return <div className="flex min-h-screen items-center justify-center"><Spinner /></div>;
