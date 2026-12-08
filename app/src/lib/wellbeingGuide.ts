@@ -1,5 +1,5 @@
 // "Support and tools for staff", from the Staff Wellbeing and Fatigue Survey (December 2026).
-// The document's placeholders are filled with where to go in this app; the EAP is listed under Support on the Wellbeing page.
+// The document's placeholders are filled with where to go in this app; MATES is listed under Support on the Wellbeing page.
 
 export interface GuideTopic {
   key: string;
@@ -14,7 +14,7 @@ export interface GuideTopic {
 
 export const HELP_STEPS = [
   { title: 'Do it yourself', body: 'Start with the self-help steps for your issue below. Everyday tiredness, stress and pressure often improve with these.' },
-  { title: 'Raise it at work', body: "Talk to your supervisor, HR or your Safety and Health Representative, or call the EAP. Do this when self-help hasn't worked within about two weeks, the cause is at work, or it is affecting your safety." },
+  { title: 'Raise it at work', body: "Talk to your supervisor, HR or your Safety and Health Representative, or call MATES on 1300 642 111. Do this when self-help hasn't worked within about two weeks, the cause is at work, or it is affecting your safety." },
   { title: 'Escalate', body: "Go to HR or your manager's manager, then the free external services below. Do this when it isn't resolved at work, your supervisor is involved, or it is serious." },
 ];
 
@@ -68,7 +68,7 @@ export const GUIDE: GuideTopic[] = [
     ],
     raise: [
       'Work is the main cause. Talk to your supervisor or HR about what would help.',
-      'You would like confidential counselling. Call the EAP directly (see Support on this page).',
+      'You would like confidential counselling. Call MATES on 1300 642 111, free and confidential, 24/7.',
     ],
     escalate: [
       "You've felt worried, sad, down or not yourself for 2 weeks or more, or it is affecting your work or relationships. See your GP, or call Medicare Mental Health on 1800 595 212 for help finding care.",
@@ -103,7 +103,7 @@ export const GUIDE: GuideTopic[] = [
     ],
     raise: [
       'Any aggression or violence happens, even if no one was hurt. Always report it to your supervisor and in Report & Safety.',
-      'You were involved in or saw a distressing event. Ask for a debrief or call the EAP.',
+      'You were involved in or saw a distressing event. Ask for a debrief or call MATES on 1300 642 111.',
     ],
     escalate: [
       'Someone is in danger. Call 000.',
