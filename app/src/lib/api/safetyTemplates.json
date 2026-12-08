@@ -1,0 +1,490 @@
+[
+  {
+    "name": "Take 5 / Step Back Risk Assessment",
+    "category": "risk_assessment",
+    "marker": "q-t5-know",
+    "schema": {
+      "settings": {
+        "requireProject": true,
+        "requireSignOff": true,
+        "kind": "take5"
+      },
+      "sections": [
+        {
+          "id": "s-t5-who",
+          "title": "Who and where",
+          "questions": [
+            {
+              "id": "q-t5-when",
+              "label": "Date and time",
+              "type": "datetime",
+              "required": true,
+              "fieldKey": "record_date"
+            },
+            {
+              "id": "q-t5-area",
+              "label": "Work area",
+              "type": "text",
+              "required": true,
+              "helpText": "Where on site, e.g. east stair tower, level 3."
+            },
+            {
+              "id": "q-t5-task",
+              "label": "Task",
+              "type": "text",
+              "required": true,
+              "multiline": true,
+              "fieldKey": "task"
+            },
+            {
+              "id": "q-t5-swms",
+              "label": "SWMS, JHA or lift plan number for this task",
+              "type": "text",
+              "required": false
+            },
+            {
+              "id": "q-t5-sup",
+              "label": "BCS lead (supervisor) on shift",
+              "type": "text",
+              "required": true,
+              "fieldKey": "supervisor"
+            }
+          ]
+        },
+        {
+          "id": "s-t5-stop",
+          "title": "Step 1: Stop and think",
+          "description": "Answer No or Unsure if you are not sure. You will not be disadvantaged for stopping work.",
+          "questions": [
+            {
+              "id": "q-t5-know",
+              "label": "Do I know exactly what the task is and how to do it?",
+              "type": "yes_no",
+              "required": true,
+              "critical": true,
+              "allowUnsure": true
+            },
+            {
+              "id": "q-t5-read",
+              "label": "Have I read and signed the SWMS, JHA or lift plan?",
+              "type": "yes_no",
+              "required": true,
+              "critical": true,
+              "allowUnsure": true
+            },
+            {
+              "id": "q-t5-ticket",
+              "label": "Do I hold the licence or ticket for this task (HRW class, VOC)?",
+              "type": "yes_no",
+              "required": true,
+              "critical": true,
+              "allowUnsure": true
+            },
+            {
+              "id": "q-t5-fit",
+              "label": "Am I fit for work: rested, well and not affected by alcohol, drugs or medication?",
+              "type": "yes_no",
+              "required": true,
+              "critical": true,
+              "allowUnsure": true
+            },
+            {
+              "id": "q-t5-permit",
+              "label": "Do I have the permits this task needs, and are they open?",
+              "type": "yes_no",
+              "required": true,
+              "critical": true,
+              "allowUnsure": true,
+              "helpText": "Answer Yes if this task needs no permit."
+            }
+          ]
+        },
+        {
+          "id": "s-t5-look",
+          "title": "Step 2: Look around",
+          "description": "Walk the area. Look up, down and around. What has changed since the pre-start?",
+          "questions": [
+            {
+              "id": "q-t5-see",
+              "label": "What I see: hazards, other trades, weather, access, ground",
+              "type": "text",
+              "required": true,
+              "multiline": true
+            }
+          ]
+        },
+        {
+          "id": "s-t5-cr",
+          "title": "Step 3: Check the critical risks",
+          "description": "Tap each critical risk in this task. Check its controls are in place before you start. The control IDs are in the SWMS.",
+          "questions": [
+            {
+              "id": "q-t5-cr",
+              "label": "Critical risks in this task",
+              "type": "critical_risks",
+              "required": false,
+              "critical": true,
+              "lookupKey": "critical_risks"
+            }
+          ]
+        },
+        {
+          "id": "s-t5-control",
+          "title": "Step 4: Control it",
+          "questions": [
+            {
+              "id": "q-t5-control",
+              "label": "Each hazard, and what I will do about it",
+              "type": "text",
+              "required": false,
+              "multiline": true
+            }
+          ]
+        },
+        {
+          "id": "s-t5-go",
+          "title": "Step 5: Go or stop",
+          "description": "If any answer is No or Unsure, or a critical control is missing: stop. Make the area safe and tell the BCS lead straight away. Start only when the control is in place and the BCS lead has checked it.",
+          "questions": [
+            {
+              "id": "q-t5-happened",
+              "label": "Has anything already happened on this task: an injury, damage or a near miss?",
+              "type": "yes_no",
+              "required": true,
+              "fieldKey": "already_happened"
+            },
+            {
+              "id": "q-t5-decision",
+              "label": "Decision",
+              "type": "dropdown",
+              "required": true,
+              "fieldKey": "t5_decision",
+              "options": [
+                "Safe to start",
+                "Stopped and told the BCS lead"
+              ]
+            },
+            {
+              "id": "q-t5-sig",
+              "label": "Worker signature",
+              "type": "signature",
+              "required": true
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "Hazard Report",
+    "category": "safety_event",
+    "marker": "q-hz-sup",
+    "schema": {
+      "settings": {
+        "requireProject": true,
+        "requireSignOff": false,
+        "kind": "hazard"
+      },
+      "sections": [
+        {
+          "id": "s-hz",
+          "title": "The hazard",
+          "questions": [
+            {
+              "id": "q-hz-date",
+              "label": "Date",
+              "type": "date",
+              "required": true,
+              "fieldKey": "record_date"
+            },
+            {
+              "id": "q-hz-desc",
+              "label": "Describe the hazard",
+              "type": "text",
+              "required": true,
+              "multiline": true
+            },
+            {
+              "id": "q-hz-cat",
+              "label": "Hazard category",
+              "type": "dropdown",
+              "required": true,
+              "lookupKey": "hazard_categories"
+            },
+            {
+              "id": "q-hz-crit",
+              "label": "Critical risk",
+              "type": "dropdown",
+              "required": false,
+              "lookupKey": "critical_risks",
+              "fieldKey": "critical_risk"
+            },
+            {
+              "id": "q-hz-loc",
+              "label": "Exact location",
+              "type": "text",
+              "required": true
+            },
+            {
+              "id": "q-hz-task",
+              "label": "What were you or the crew doing?",
+              "type": "text",
+              "required": false,
+              "multiline": true,
+              "fieldKey": "task"
+            },
+            {
+              "id": "q-hz-sup",
+              "label": "BCS lead (supervisor) on shift",
+              "type": "text",
+              "required": false,
+              "fieldKey": "supervisor"
+            },
+            {
+              "id": "q-hz-photo",
+              "label": "Photo of the hazard",
+              "type": "photo",
+              "required": false
+            }
+          ]
+        },
+        {
+          "id": "s-hz-risk",
+          "title": "Risk rating",
+          "questions": [
+            {
+              "id": "q-hz-like",
+              "label": "Likelihood",
+              "type": "dropdown",
+              "required": true,
+              "fieldKey": "likelihood",
+              "options": [
+                "1 – Rare",
+                "2 – Unlikely",
+                "3 – Possible",
+                "4 – Likely",
+                "5 – Almost certain"
+              ]
+            },
+            {
+              "id": "q-hz-cons",
+              "label": "Consequence",
+              "type": "dropdown",
+              "required": true,
+              "fieldKey": "consequence",
+              "options": [
+                "1 – Insignificant",
+                "2 – Minor",
+                "3 – Moderate",
+                "4 – Major",
+                "5 – Catastrophic"
+              ]
+            },
+            {
+              "id": "q-hz-rating",
+              "label": "Risk rating",
+              "type": "dropdown",
+              "required": true,
+              "fieldKey": "risk_rating",
+              "options": [
+                "Low",
+                "Medium",
+                "High",
+                "Extreme"
+              ],
+              "helpText": "Likelihood × consequence: 1–4 Low, 5–9 Medium, 10–16 High, 20–25 Extreme. Filled in for you when you pick both."
+            }
+          ]
+        },
+        {
+          "id": "s-hz-control",
+          "title": "Immediate control",
+          "questions": [
+            {
+              "id": "q-hz-control",
+              "label": "What did you do to control it?",
+              "type": "text",
+              "required": true,
+              "multiline": true
+            },
+            {
+              "id": "q-hz-safe",
+              "label": "Is the area safe now?",
+              "type": "yes_no",
+              "required": true,
+              "fieldKey": "made_safe"
+            },
+            {
+              "id": "q-hz-harm",
+              "label": "Has this already hurt someone, damaged something or nearly done so?",
+              "type": "yes_no",
+              "required": false,
+              "fieldKey": "harm_happened",
+              "helpText": "If yes, report it as an incident instead."
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "Incident Report",
+    "category": "safety_event",
+    "marker": "q-inc-sup",
+    "schema": {
+      "settings": {
+        "requireProject": true,
+        "requireSignOff": false,
+        "kind": "incident"
+      },
+      "sections": [
+        {
+          "id": "s-what",
+          "title": "What happened",
+          "questions": [
+            {
+              "id": "q-when",
+              "label": "Date and time of the incident",
+              "type": "datetime",
+              "required": true,
+              "fieldKey": "record_date"
+            },
+            {
+              "id": "q-type",
+              "label": "Incident type",
+              "type": "dropdown",
+              "required": true,
+              "lookupKey": "event_types"
+            },
+            {
+              "id": "q-sev",
+              "label": "Severity",
+              "type": "dropdown",
+              "required": true,
+              "lookupKey": "severity_levels"
+            },
+            {
+              "id": "q-crit",
+              "label": "Critical risk involved",
+              "type": "dropdown",
+              "required": false,
+              "lookupKey": "critical_risks",
+              "fieldKey": "critical_risk"
+            },
+            {
+              "id": "q-loc",
+              "label": "Exact location",
+              "type": "text",
+              "required": true
+            },
+            {
+              "id": "q-task-at",
+              "label": "What were you or the crew doing at the time?",
+              "type": "text",
+              "required": false,
+              "multiline": true,
+              "fieldKey": "task"
+            },
+            {
+              "id": "q-inc-sup",
+              "label": "BCS lead (supervisor) on shift",
+              "type": "text",
+              "required": false,
+              "fieldKey": "supervisor"
+            },
+            {
+              "id": "q-desc",
+              "label": "Description",
+              "type": "text",
+              "required": true,
+              "multiline": true
+            },
+            {
+              "id": "q-photo",
+              "label": "Photos of the scene",
+              "type": "photo",
+              "required": false
+            }
+          ]
+        },
+        {
+          "id": "s-involved",
+          "title": "People and plant involved",
+          "questions": [
+            {
+              "id": "q-people",
+              "label": "People involved",
+              "type": "person",
+              "multiple": true,
+              "required": false
+            },
+            {
+              "id": "q-injured",
+              "label": "Was anyone hurt?",
+              "type": "yes_no",
+              "required": true,
+              "fieldKey": "injury"
+            },
+            {
+              "id": "q-injury",
+              "label": "Injury details and treatment given",
+              "type": "text",
+              "required": false,
+              "multiline": true
+            },
+            {
+              "id": "q-assets",
+              "label": "Plant or equipment involved",
+              "type": "asset",
+              "multiple": true,
+              "required": false
+            }
+          ]
+        },
+        {
+          "id": "s-immediate",
+          "title": "Immediate actions",
+          "questions": [
+            {
+              "id": "q-made-safe",
+              "label": "Area made safe",
+              "type": "yes_no",
+              "required": true
+            },
+            {
+              "id": "q-actions",
+              "label": "Immediate actions taken",
+              "type": "text",
+              "required": true,
+              "multiline": true
+            },
+            {
+              "id": "q-client",
+              "label": "Client notified",
+              "type": "yes_no",
+              "required": false
+            }
+          ]
+        },
+        {
+          "id": "s-investigation",
+          "title": "Investigation",
+          "questions": [
+            {
+              "id": "q-inv",
+              "label": "Does this need an investigation?",
+              "type": "dropdown",
+              "required": true,
+              "fieldKey": "investigation_required",
+              "options": [
+                "Yes",
+                "No",
+                "Not sure – HSE to decide"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

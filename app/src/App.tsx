@@ -2,6 +2,10 @@ import { useEffect } from 'react';
 import { Navigate, Route, Routes, useMatch, useNavigate } from 'react-router-dom';
 import PublicScaffoldPage, { AFTER_LOGIN_KEY } from './pages/PublicScaffoldPage';
 import WellbeingInfoPage from './pages/WellbeingInfoPage';
+import { SafetyShell } from './components/safety/SafetyShell';
+import SafetyHomePage from './pages/safety/SafetyHomePage';
+import SafetyFormPage from './pages/safety/SafetyFormPage';
+import SafetyDonePage from './pages/safety/SafetyDonePage';
 import { AppShell } from './components/layout/AppShell';
 import { Spinner } from './components/ui';
 import { useAuth } from './contexts/AuthContext';
@@ -71,6 +75,7 @@ export default function App() {
   const { session, profile, loading } = useAuth();
   const qr = useMatch('/s/:token');
   const wellbeingInfo = useMatch('/wellbeing-info');
+  const safetyTool = useMatch('/safety-tool/*');
   const nav = useNavigate();
   // Back to the scaffold page a QR code opened, after signing in.
   useEffect(() => {
@@ -100,6 +105,20 @@ export default function App() {
       <div className="flex min-h-screen items-center justify-center bg-steel-900 p-4">
         <div className="w-full max-w-lg"><PasswordCard required /></div>
       </div>
+    );
+  }
+
+  // Take 5, Report a Hazard and Report an Incident: their own phone-first screens, made to sit inside SharePoint.
+  if (safetyTool) {
+    return (
+      <SafetyShell>
+        <Routes>
+          <Route path="/safety-tool" element={<SafetyHomePage />} />
+          <Route path="/safety-tool/new/:kind" element={<SafetyFormPage />} />
+          <Route path="/safety-tool/done/:id" element={<SafetyDonePage />} />
+          <Route path="*" element={<Navigate to="/safety-tool" replace />} />
+        </Routes>
+      </SafetyShell>
     );
   }
 

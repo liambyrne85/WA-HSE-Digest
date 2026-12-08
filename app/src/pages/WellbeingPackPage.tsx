@@ -58,7 +58,7 @@ export default function WellbeingPackPage() {
   );
 }
 
-/** Administrator: paste the wellbeing agent's JSON, check it, preview it, publish it. */
+/** Administrator: paste the monthly pack JSON, check it, preview it, publish it. */
 export function ImportPackModal({ existing, onClose }: { existing: WellbeingResource[]; onClose: () => void }) {
   const toast = useToast();
   const confirm = useConfirm();
@@ -92,7 +92,7 @@ export function ImportPackModal({ existing, onClose }: { existing: WellbeingReso
         </Button>
       </>}>
       <div className="space-y-4">
-        <p className="text-sm text-steel-600">Paste what the monthly wellbeing agent produced. It is checked as you paste; nothing is published until you press Publish.</p>
+        <p className="text-sm text-steel-600">Paste the monthly pack file (JSON). It is checked as you paste; nothing is published until you press Publish.</p>
         <div className="flex flex-wrap gap-2">
           <input ref={fileRef} type="file" accept="application/json,.json,.txt" className="hidden"
             onChange={async (e) => { const f = e.target.files?.[0]; if (f) setText(await f.text()); e.target.value = ''; }} />
@@ -101,7 +101,7 @@ export function ImportPackModal({ existing, onClose }: { existing: WellbeingReso
         </div>
         <Textarea aria-label="Pack JSON" className="min-h-[180px] text-sm" value={text} onChange={(e) => setText(e.target.value)} placeholder={PACK_EXAMPLE} spellCheck={false} />
         <details className="text-sm">
-          <summary className="min-h-[44px] cursor-pointer py-2 font-semibold text-steel-700"><FileJson className="mr-1 inline h-4 w-4" />The format the agent needs to produce</summary>
+          <summary className="min-h-[44px] cursor-pointer py-2 font-semibold text-steel-700"><FileJson className="mr-1 inline h-4 w-4" />The format the pack file needs</summary>
           <pre className="overflow-x-auto whitespace-pre bg-steel-50 p-3 text-xs">{PACK_EXAMPLE}</pre>
         </details>
 

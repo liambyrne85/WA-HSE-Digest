@@ -1,5 +1,5 @@
 import type {
-  AppSettings, AuditEntry, Investigation, LeadershipTarget, ProjectMember, Vehicle, RecordApproval, RecordEvent, RecordRow, WorkflowModule, FormTemplate, FormTemplateVersion, Invitation, JobRole, JobRoleRate, LookupList, LookupValue,
+  AppSettings, AuditEntry, Investigation, LeadershipTarget, ProjectMember, Vehicle, RecordApproval, RecordEvent, RecordLink, RecordRow, WorkflowModule, FormTemplate, FormTemplateVersion, Invitation, JobRole, JobRoleRate, LookupList, LookupValue,
   Notification, Organization, Profile, Project, TemplateSchema, WorkerTicket, WorkflowPipeline, WorkflowRule,
   Scaffold, ScaffoldChecklist, ScaffoldDefect, ScaffoldInspection, Action, TagPrint,
   AppModule, AccessProfile, AccessLevel, AppRole, CustomField, ModuleKey,
@@ -7,6 +7,7 @@ import type {
 } from '../types';
 import { STARTER_CHECKLIST } from '../scaffoldLogic';
 import OPS_TEMPLATES from './opsTemplates.json';
+import SAFETY_TEMPLATES from './safetyTemplates.json';
 import { buildDevSeed, type DevDemoDb } from './devDemoSeed';
 import { buildCheckinSeed, buildSurveySeed, type SurveyDemoDb } from './wellbeingDemoSeed';
 
@@ -29,6 +30,9 @@ export interface DemoDb {
   approvals: RecordApproval[];
   events: RecordEvent[];
   counters: Partial<Record<WorkflowModule, number>>;
+  /** TK5 / HAZ / INC numbers per day, keyed PREFIX-YYYYMMDD */
+  dailyCounters?: Record<string, number>;
+  recordLinks?: RecordLink[];
   settings: AppSettings;
   members: ProjectMember[];
   audit: AuditEntry[];
@@ -333,6 +337,12 @@ for (const t of OPS_TEMPLATES as unknown as OpsTemplate[]) {
   } else if (!ex && t.schema) {
     STARTER_TEMPLATES.push({ name: t.name, description: t.description, category: t.category, schema: structuredClone(t.schema) });
   }
+}
+
+// Linked safety tools (scripts/gen-safety-templates.mjs publishes the same versions in the database).
+for (const t of SAFETY_TEMPLATES as unknown as { name: string; category: FT['category']; schema: TemplateSchema }[]) {
+  const ex = STARTER_TEMPLATES.find((x) => x.name === t.name && x.category === t.category);
+  if (ex) ex.schema = structuredClone(t.schema);
 }
 
 /** Same list, names and order as the app_modules seed in *_customise.sql (with the Ops names). */
@@ -644,7 +654,7 @@ export function buildDemoSeed(): DemoDb {
     wellbeingSurvey: buildSurveySeed(),
     dev: buildDevSeed(),
     wellbeingResources: [
-      res('wr-1', 'support', 'MATES in Construction', 'Free, confidential support for construction workers and their families, 24 hours a day. Talk to someone who knows the industry.', { phone: '1300 642 111', url: 'https://mates.org.au', sort_order: 1 }),
+      res('wr-1', 'support', 'MATES in Mining', 'Free, confidential support for mining workers and their families, 24 hours a day. Talk to someone who knows the industry.', { phone: '1300 642 111', url: 'https://mates.org.au', sort_order: 1 }),
       res('wr-2', 'support', 'Emergency', 'If someone is in immediate danger, call 000.', { phone: '000', is_crisis: true, sort_order: 2 }),
       res('wr-3', 'support', 'Lifeline', 'Crisis support, 24 hours a day.', { phone: '13 11 14', url: 'https://www.lifeline.org.au', is_crisis: true, sort_order: 3 }),
       res('wr-4', 'pack', `Wellbeing pack – ${monthName(0)}`, 'Long rosters, hot nights and broken sleep add up. This month is about getting proper rest on swings and nights, and spotting when a mate is running on empty. Sample pack for the demo.', {
@@ -660,7 +670,7 @@ export function buildDemoSeed(): DemoDb {
           videos: [
             { title: 'Sleeping well on night shift', source: 'Sleep Health Foundation', url: 'https://www.sleephealthfoundation.org.au', minutes: 6, topic: 'Sleep', captions: true, why: 'Practical set-up for sleeping in the day after nights.' },
             { title: 'How fatigue affects you at work', source: 'Healthdirect', url: 'https://www.healthdirect.gov.au', minutes: 4, topic: 'Fatigue', captions: true, why: 'Why 17 hours awake is like being over the limit.' },
-            { title: 'Looking out for a mate', source: 'MATES in Construction', url: 'https://mates.org.au', minutes: 8, topic: 'Mental health', captions: true, why: 'What to say when someone seems off, and where to point them.' },
+            { title: 'Looking out for a mate', source: 'MATES in Mining', url: 'https://mates.org.au', minutes: 8, topic: 'Mental health', captions: true, why: 'What to say when someone seems off, and where to point them.' },
             { title: 'Coming home from a swing', source: 'Head to Health', url: 'https://www.headtohealth.gov.au', minutes: 7, topic: 'FIFO life', captions: false, why: 'Settling back in at home without the first-day blow-up.' },
             { title: 'Small changes for better sleep', source: 'Beyond Blue', url: 'https://www.beyondblue.org.au', minutes: 5, topic: 'Sleep', captions: true, why: 'Caffeine, screens and alcohol: what actually makes a difference.' },
           ],
@@ -676,7 +686,7 @@ export function buildDemoSeed(): DemoDb {
         content: { mode: 'online', host: 'National Debt Helpline', minutes: 45, cost: 'Free', recording: false } }),
       res('wr-6', 'session', 'MATES General Awareness Training', 'One-hour session on spotting when a workmate is struggling and how to help.', {
         starts_at: at(16, '07:00'), location: 'Port Hedland site crib room', month: monthStart(0),
-        content: { mode: 'in_person', host: 'MATES in Construction', minutes: 60, cost: 'Free', region: 'Pilbara' } }),
+        content: { mode: 'in_person', host: 'MATES in Mining', minutes: 60, cost: 'Free', region: 'Pilbara' } }),
       res('wr-8', 'session', 'Dads and kids morning', 'Breakfast and a yarn for FIFO dads home on R&R. Bring the kids.', {
         starts_at: at(20, '09:00'), location: 'Community Centre, Joondalup WA', url: 'https://example.com/dads', month: monthStart(0),
         content: { mode: 'in_person', host: 'Local community group', minutes: 120, cost: 'Free', family_welcome: true, region: 'WA metro' } }),
