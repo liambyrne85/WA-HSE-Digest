@@ -521,7 +521,7 @@ function ResourceModal({ r, onClose, onSaved }: { r: Partial<WellbeingResource>;
       footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button size="lg" loading={busy} onClick={save}>Save and publish</Button></>}>
       <div className="space-y-4">
         <Field label="Title" required><Input value={f.title ?? ''} onChange={(e) => set({ title: e.target.value })}
-          placeholder={f.kind === 'pack' ? 'Wellbeing pack: sleep and fatigue on long rosters' : f.kind === 'session' ? 'Dial-in: managing stress on swing' : 'MATES in Construction'} /></Field>
+          placeholder={f.kind === 'pack' ? 'Wellbeing pack: sleep and fatigue on long rosters' : f.kind === 'session' ? 'Dial-in: managing stress on swing' : 'MATES in Mining'} /></Field>
         {f.kind === 'pack' && (
           <Field label="Month"><Input type="month" value={(f.month ?? '').slice(0, 7)} onChange={(e) => set({ month: e.target.value ? `${e.target.value}-01` : null })} /></Field>
         )}
@@ -546,7 +546,7 @@ function ResourceModal({ r, onClose, onSaved }: { r: Partial<WellbeingResource>;
           <input ref={fileRef} type="file" accept="application/pdf,image/*" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
           <Button variant="secondary" icon={<Upload className="h-4 w-4" />} onClick={() => fileRef.current?.click()}>{file ? file.name : f.file_path ? 'Replace file' : 'Choose file'}</Button>
         </div>
-        {f.kind === 'pack' && <p className="text-xs text-steel-500">Tip: draft the pack with Claude from MATES in Construction and other external material, then upload the PDF here.</p>}
+        {f.kind === 'pack' && <p className="text-xs text-steel-500">Tip: draft the pack with Claude from MATES in Mining and other external material, then upload the PDF here.</p>}
       </div>
     </Modal>
   );
