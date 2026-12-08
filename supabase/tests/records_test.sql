@@ -121,11 +121,11 @@ select tests.login('22222222-2222-2222-2222-222222222222');
 insert into public.form_submissions (template_version_id, status, answers)
 select se, 'submitted', '{"q-type":"Near Miss","q-sev":"High","q-desc":"Swing radius breach"}' from v;
 reset role;
-select tests.assert_count($$select 1 from public.form_submissions where module = 'safety_event' and reference = 'SE-00001' and summary->>'severity' = 'High'$$,
-  1, 'safety event numbered SE-00001 with severity field');
+select tests.assert_count($$select 1 from public.form_submissions where module = 'safety_event' and reference like 'INC-%-001' and summary->>'severity' = 'High'$$,
+  1, 'incident numbered INC-YYYYMMDD-001 with severity field');
 select tests.assert_count($$select 1 from public.record_approvals a join public.form_submissions s on s.id = a.submission_id where s.module = 'safety_event' and a.status = 'pending'$$,
   1, 'high severity rule opened a leader approval');
-select tests.assert_count($$select 1 from public.notifications where body like 'SE-00001:%'$$, 2, 'alert names the record reference');
+select tests.assert_count($$select 1 from public.notifications where body like 'INC-%-001:%'$$, 2, 'alert names the record reference');
 
 -- Branding readable signed-out; only admins can change it
 set role anon;
@@ -144,7 +144,7 @@ reset role;
 set role authenticated;
 select tests.login('11111111-1111-1111-1111-111111111111');
 select public.decide_approval((select a.id from public.record_approvals a join public.form_submissions s on s.id = a.submission_id
-  where s.reference = 'SE-00001' and a.status = 'pending'), 'rejected', 'Add photos');
+  where s.reference like 'INC-%-001' and a.status = 'pending'), 'rejected', 'Add photos');
 reset role;
-select tests.assert_count($$select 1 from public.form_submissions where reference = 'SE-00001' and status = 'draft' and submitted_at is not null$$,
+select tests.assert_count($$select 1 from public.form_submissions where reference like 'INC-%-001' and status = 'draft' and submitted_at is not null$$,
   1, 'rejected safety event returns to submitter as a draft');
