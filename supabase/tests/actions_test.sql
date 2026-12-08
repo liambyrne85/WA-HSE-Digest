@@ -19,7 +19,7 @@ with x as (
   returning id)
 insert into act select 'a', id from x;
 reset role;
-select tests.assert_count($$select 1 from public.actions where reference = 'ACT-00001' and source_module = 'safety_event' and source_reference like 'SE-%'
+select tests.assert_count($$select 1 from public.actions where reference = 'ACT-00001' and source_module = 'safety_event' and source_reference like 'INC-%'
   and project_id = 'aaaaaaaa-0000-0000-0000-000000000001' and raised_by = '13131313-1313-1313-1313-131313131313' and status = 'open'$$,
   1, 'PM raises an action: reference, source and project filled in');
 select tests.assert_count($$select 1 from public.notifications where user_id = '22222222-2222-2222-2222-222222222222' and title like 'Action assigned to you:%'$$,
