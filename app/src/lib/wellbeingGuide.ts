@@ -1,5 +1,5 @@
 // "Support and tools for staff", from the Staff Wellbeing and Fatigue Survey (December 2026).
-// The document's placeholders are filled with where to go in this app; MATES in Construction and MATES in Mining are listed under Support on the Wellbeing page.
+// The document's placeholders are filled with where to go in this app; MATES in Mining is listed under Support on the Wellbeing page.
 
 export interface GuideTopic {
   key: string;
