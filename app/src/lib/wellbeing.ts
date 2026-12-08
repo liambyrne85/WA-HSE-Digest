@@ -131,7 +131,7 @@ export const M8 = {
   exclusive: ['none'],
 };
 export const M9 = {
-  q: 'Do you know how to get support at work if you need it?', hint: 'For example the EAP, your supervisor, HR, or a Safety and Health Representative',
+  q: 'Do you know how to get support at work if you need it?', hint: 'For example MATES, your supervisor, HR, or a Safety and Health Representative',
   options: [['yes', 'Yes'], ['not_sure', 'Not sure'], ['no', 'No']] as [string, string][],
 };
 export const M10 = { q: 'What is one change at work that would most improve your wellbeing or reduce fatigue?' };
@@ -178,7 +178,7 @@ export function surveyFlags(r: WellbeingSurveyResults): SurveyFlag[] {
   }
   const unsure = pct(sum(r.knows_support, ['not_sure', 'no']), n);
   if (unsure >= 20) {
-    out.push({ key: 'm9', title: `M9: ${unsure}% "Not sure" or "No"`, detail: M9.q, response: 'Re-promote the EAP and how to raise concerns.' });
+    out.push({ key: 'm9', title: `M9: ${unsure}% "Not sure" or "No"`, detail: M9.q, response: 'Re-promote MATES and how to raise concerns.' });
   }
   return out;
 }
