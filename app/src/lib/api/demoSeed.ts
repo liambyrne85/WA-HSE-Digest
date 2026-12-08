@@ -1,5 +1,5 @@
 import type {
-  AppSettings, AuditEntry, Investigation, LeadershipTarget, ProjectMember, Vehicle, RecordApproval, RecordEvent, RecordRow, WorkflowModule, FormTemplate, FormTemplateVersion, Invitation, JobRole, JobRoleRate, LookupList, LookupValue,
+  AppSettings, AuditEntry, Investigation, LeadershipTarget, ProjectMember, Vehicle, RecordApproval, RecordEvent, RecordLink, RecordRow, WorkflowModule, FormTemplate, FormTemplateVersion, Invitation, JobRole, JobRoleRate, LookupList, LookupValue,
   Notification, Organization, Profile, Project, TemplateSchema, WorkerTicket, WorkflowPipeline, WorkflowRule,
   Scaffold, ScaffoldChecklist, ScaffoldDefect, ScaffoldInspection, Action, TagPrint,
   AppModule, AccessProfile, AccessLevel, AppRole, CustomField, ModuleKey,
@@ -7,6 +7,7 @@ import type {
 } from '../types';
 import { STARTER_CHECKLIST } from '../scaffoldLogic';
 import OPS_TEMPLATES from './opsTemplates.json';
+import SAFETY_TEMPLATES from './safetyTemplates.json';
 import { buildDevSeed, type DevDemoDb } from './devDemoSeed';
 import { buildCheckinSeed, buildSurveySeed, type SurveyDemoDb } from './wellbeingDemoSeed';
 
@@ -29,6 +30,9 @@ export interface DemoDb {
   approvals: RecordApproval[];
   events: RecordEvent[];
   counters: Partial<Record<WorkflowModule, number>>;
+  /** TK5 / HAZ / INC numbers per day, keyed PREFIX-YYYYMMDD */
+  dailyCounters?: Record<string, number>;
+  recordLinks?: RecordLink[];
   settings: AppSettings;
   members: ProjectMember[];
   audit: AuditEntry[];
@@ -333,6 +337,12 @@ for (const t of OPS_TEMPLATES as unknown as OpsTemplate[]) {
   } else if (!ex && t.schema) {
     STARTER_TEMPLATES.push({ name: t.name, description: t.description, category: t.category, schema: structuredClone(t.schema) });
   }
+}
+
+// Linked safety tools (scripts/gen-safety-templates.mjs publishes the same versions in the database).
+for (const t of SAFETY_TEMPLATES as unknown as { name: string; category: FT['category']; schema: TemplateSchema }[]) {
+  const ex = STARTER_TEMPLATES.find((x) => x.name === t.name && x.category === t.category);
+  if (ex) ex.schema = structuredClone(t.schema);
 }
 
 /** Same list, names and order as the app_modules seed in *_customise.sql (with the Ops names). */

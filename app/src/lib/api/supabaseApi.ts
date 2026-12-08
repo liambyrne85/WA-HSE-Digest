@@ -4,7 +4,7 @@ import type { RecordEvent, AssetService, WellbeingCheckin, WellbeingResource, Te
   DevCourse, DevEnrolment, DevEnrolmentEvent, DevFocusArea, DevPathwayAssignment, DevPathwayCourse, DevTier, DevAssignResult } from '../types';
 type RecordDetailEvents = RecordEvent[];
 import type {
-  AppSettings, AuditEntry, DirectoryEntry, Investigation, LeadershipTarget, Vehicle, ProjectMember, RecordApproval, RecordRow, FormTemplate, FormTemplateVersion, Invitation, JobRole, JobRoleRate, LookupList, LookupValue,
+  AppSettings, AuditEntry, DirectoryEntry, Investigation, LeadershipTarget, Vehicle, ProjectMember, RecordApproval, RecordLink, RecordRow, FormTemplate, FormTemplateVersion, Invitation, JobRole, JobRoleRate, LookupList, LookupValue,
   Notification, Organization, Profile, Project, WorkerTicket, WorkflowPipeline, WorkflowRule,
   Action, LicenceClass, PublicScaffoldResult, PublicScaffoldView, Scaffold, TagPrint, ScaffoldChecklist, ScaffoldDefect, ScaffoldInspection,
   AppModule, AccessProfile, CustomField, ModuleLevels,
@@ -364,16 +364,19 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
     async getRecord(id) {
       const record = unwrap(await sb.from('form_submissions').select('*').eq('id', id).maybeSingle()) as RecordRow | null;
       if (!record) return null;
-      const [version, approvals, events] = await Promise.all([
+      const [version, approvals, events, links] = await Promise.all([
         sb.from('form_template_versions').select('*').eq('id', record.template_version_id).single(),
         sb.from('record_approvals').select('*').eq('submission_id', id).order('step'),
         sb.from('record_events').select('*').eq('submission_id', id).order('created_at'),
+        // Older databases have no record_links yet: show the record without them.
+        sb.from('record_links').select('*').or(`from_id.eq.${id},to_id.eq.${id}`).order('created_at'),
       ]);
       return {
         record,
         version: unwrap(version) as FormTemplateVersion,
         approvals: unwrap(approvals) as RecordApproval[],
         events: unwrap(events) as RecordDetailEvents,
+        links: links.error ? [] : (links.data as RecordLink[]),
       };
     },
     async getTemplateVersion(id) {
@@ -384,7 +387,8 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
       const answers = await uploadDataUrls(input.answers, `${me.organization_id}/${input.id}`);
       const row = { project_id: input.project_id, vehicle_id: input.vehicle_id ?? null, answers, status: input.status };
       const q = input.isNew
-        ? sb.from('form_submissions').insert({ id: input.id, template_version_id: input.template_version_id, ...row })
+        ? sb.from('form_submissions').insert({ id: input.id, template_version_id: input.template_version_id, ...row,
+          ...(input.linked_from_id ? { linked_from_id: input.linked_from_id } : {}) })
         : sb.from('form_submissions').update(row).eq('id', input.id);
       return unwrap(await q.select().single()) as RecordRow;
     },

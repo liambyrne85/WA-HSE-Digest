@@ -7,6 +7,9 @@ import { Link } from 'react-router-dom';
 import { Badge } from '../ui';
 import { useAuth } from '../../contexts/AuthContext';
 import { assetLabel, useSharedMasterData } from '../../lib/masterData';
+import { criticalRiskName } from '../../lib/criticalRisks';
+import { CriticalRiskIcon } from '../safety/CriticalRiskIcon';
+import { isNegative } from './FormRenderer';
 
 /** Shows a stored file reference (storage path or data URL) as an image. */
 export function StoredImage({ value, alt, className }: { value: string; alt: string; className?: string }) {
@@ -51,7 +54,22 @@ function Value({ q, v }: { q: Question; v: unknown }) {
     case 'pass_fail_na':
       return <Badge color={v === 'pass' ? 'green' : v === 'fail' ? 'red' : 'slate'}>{v === 'na' ? 'N/A' : String(v)}</Badge>;
     case 'yes_no':
-      return <Badge color={v === 'yes' ? 'green' : 'red'}>{String(v)}</Badge>;
+      return <Badge color={v === 'yes' ? 'green' : v === 'unsure' ? 'amber' : 'red'}>{String(v)}</Badge>;
+    case 'critical_risks': {
+      const entries = Object.entries(v as Record<string, string>);
+      if (!entries.length) return <span className="text-sm italic text-steel-500">None ticked</span>;
+      return (
+        <ul className="space-y-1.5">
+          {entries.map(([code, a]) => (
+            <li key={code} className="flex items-center gap-2 text-sm">
+              <CriticalRiskIcon code={code} className="h-8 w-8" />
+              <span className="min-w-0 flex-1 font-semibold">{code} {criticalRiskName(code)}</span>
+              <Badge color={a === 'yes' ? 'green' : a === 'unsure' ? 'amber' : a === 'no' ? 'red' : 'slate'}>{a === 'in' ? 'Not answered' : `Controls: ${a}`}</Badge>
+            </li>
+          ))}
+        </ul>
+      );
+    }
     case 'date':
     case 'datetime':
       return <span className="font-semibold tabular-nums">{formatAnswerDate(String(v))}</span>;
@@ -114,7 +132,7 @@ export function AnswerView({ schema, answers }: { schema: TemplateSchema; answer
           <dl className="divide-y divide-steel-100 rounded-xl border border-steel-200 bg-white">
             {s.questions.map((q) => {
               const v = answers[q.id];
-              const failedCritical = q.critical && (v === 'fail' || v === 'no');
+              const failedCritical = q.critical && isNegative(q, v);
               const extraPhotos = answers[`${q.id}__photo`] as string[] | undefined;
               return (
                 <div key={q.id} className={clsx('grid gap-1 px-4 py-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-4', failedCritical && 'bg-red-50')}>

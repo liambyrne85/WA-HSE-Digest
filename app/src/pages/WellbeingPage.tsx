@@ -546,7 +546,7 @@ function ResourceModal({ r, onClose, onSaved }: { r: Partial<WellbeingResource>;
           <input ref={fileRef} type="file" accept="application/pdf,image/*" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
           <Button variant="secondary" icon={<Upload className="h-4 w-4" />} onClick={() => fileRef.current?.click()}>{file ? file.name : f.file_path ? 'Replace file' : 'Choose file'}</Button>
         </div>
-        {f.kind === 'pack' && <p className="text-xs text-steel-500">Tip: draft the pack with Claude from MATES in Mining and other external material, then upload the PDF here.</p>}
+        {f.kind === 'pack' && <p className="text-xs text-steel-500">Tip: build the pack from MATES in Mining and other trusted material, then upload the PDF here.</p>}
       </div>
     </Modal>
   );

@@ -9,6 +9,9 @@ export const MODULE_PREFIX: Record<WorkflowModule, string> = {
   investigation: 'INV', action: 'ACT', vehicle: 'VEH', scaffold: 'SCF',
 };
 
+/** Take 5, hazard and incident records are numbered per day: TK5-20261208-001. */
+export const SAFETY_REF_PREFIX: Record<string, string> = { take5: 'TK5', hazard: 'HAZ', incident: 'INC' };
+
 export const allQuestions = (schema: TemplateSchema): Question[] => schema.sections.flatMap((s) => s.questions);
 
 export function computeSummary(schema: TemplateSchema, answers: Record<string, unknown>, eventCategories: Record<string, string> = {}) {
@@ -19,8 +22,14 @@ export function computeSummary(schema: TemplateSchema, answers: Record<string, u
   let hours: number | null = null;
   for (const q of qs) {
     const v = answers[q.id];
-    if (q.critical && (v === 'fail' || v === 'no')) crit++;
-    if ((q.type === 'pass_fail_na' && v === 'fail') || (q.type === 'yes_no' && q.critical && v === 'no')) failed++;
+    if (q.critical && (v === 'fail' || v === 'no' || v === 'unsure')) crit++;
+    if ((q.type === 'pass_fail_na' && v === 'fail') || (q.type === 'yes_no' && q.critical && (v === 'no' || v === 'unsure'))) failed++;
+    // Take 5 critical risks: { "BCS-CR-01": "yes" | "no" | "unsure" | "in" }; each No or Unsure is a critical failure.
+    if (q.type === 'critical_risks' && v && typeof v === 'object') {
+      const n = Object.values(v as Record<string, unknown>).filter((x) => x === 'no' || x === 'unsure').length;
+      crit += n;
+      failed += n;
+    }
     const key = q.fieldKey || (q.lookupKey ? LOOKUP_FIELD[q.lookupKey] ?? q.lookupKey : undefined);
     if (key && (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean')) out[key] = v;
     if (q.type === 'table' && Array.isArray(v)) {

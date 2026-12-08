@@ -81,7 +81,11 @@ export default function ModulePage({ module, view }: { module: WorkflowModule; v
     };
   }, [module, view?.only, view?.not]);
 
-  const start = (t: FormTemplate) => nav(`/records/new?template=${t.id}`);
+  // Take 5, hazard and incident forms open in the linked Safety screens.
+  const start = (t: FormTemplate) => {
+    const k = t.draft_schema?.settings?.kind;
+    nav(k === 'take5' || k === 'hazard' || k === 'incident' ? `/safety-tool/new/${k}` : `/records/new?template=${t.id}`);
+  };
   const startNew = () => {
     if (!data || !canAdd) return;
     if (data.templates.length === 1) start(data.templates[0]!);

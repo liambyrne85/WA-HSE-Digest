@@ -1,6 +1,7 @@
 import {
   ArrowDown, ArrowLeft, ArrowUp, CalendarDays, CheckSquare, Clock, ChevronDown, ChevronRight, Copy, Eye, Hash, History, Image, List,
   PenLine, Plus, Rocket, Save, Table2, ToggleLeft, Trash2, Truck, Type, UserRound,
+  ShieldAlert,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useBlocker, useParams } from 'react-router-dom';
@@ -13,7 +14,7 @@ import { useToast } from '../../contexts/ToastContext';
 import { api } from '../../lib/api';
 import { ASSET_CATEGORIES, ASSET_CATEGORY, MODULE_FIELDS, QUESTION_TYPE, TEMPLATE_CATEGORY, TEMPLATE_STATUS, formatDate } from '../../lib/labels';
 
-const FORM_KIND: Record<FormKind, string> = { incident: 'Incident', hazard: 'Hazard', ccv: 'Critical control verification (CCV)', inspection: 'Inspection', prestart: 'Pre-start', worklog: 'Daily work log' };
+const FORM_KIND: Record<FormKind, string> = { take5: 'Take 5', incident: 'Incident', hazard: 'Hazard', ccv: 'Critical control verification (CCV)', inspection: 'Inspection', prestart: 'Pre-start', worklog: 'Daily work log' };
 import type { AssetCategory, FormKind, FormTemplate, FormTemplateVersion, LookupList, PipelineStatus, Question, QuestionType, Section, TableColumn, TemplateCategory, TemplateSchema, WorkflowModule, WorkflowPipeline } from '../../lib/types';
 import { errMsg } from '../../lib/useAsync';
 import { useIsDesktop } from '../../lib/useMediaQuery';
@@ -21,7 +22,7 @@ import { useIsDesktop } from '../../lib/useMediaQuery';
 const rid = (p: string) => `${p}-${Math.random().toString(36).slice(2, 8)}`;
 
 const TYPE_ICON: Record<QuestionType, typeof Type> = {
-  pass_fail_na: CheckSquare, yes_no: ToggleLeft, text: Type, number: Hash, dropdown: List, photo: Image, signature: PenLine, table: Table2, date: CalendarDays, datetime: Clock, person: UserRound, asset: Truck,
+  pass_fail_na: CheckSquare, yes_no: ToggleLeft, text: Type, number: Hash, dropdown: List, photo: Image, signature: PenLine, table: Table2, date: CalendarDays, datetime: Clock, person: UserRound, asset: Truck, critical_risks: ShieldAlert,
 };
 
 const DEFAULT_COLUMNS: TableColumn[] = [
@@ -163,6 +164,10 @@ function QuestionEditor({ q, index, count, lists, fieldOptions, onChange, onMove
               <Checkbox label={`Require a photo when answered ${q.type === 'yes_no' ? '“No”' : '“Fail”'}`} checked={!!q.photoOnFail} onChange={(v) => set('photoOnFail', v || undefined)} />
               <Checkbox label="Critical item" description="A fail is flagged as a critical defect and can trigger workflow rules (e.g. tag-out plant)."
                 checked={!!q.critical} onChange={(v) => set('critical', v || undefined)} />
+              {q.type === 'yes_no' && (
+                <Checkbox label="Offer “Unsure”" description="Unsure counts like No: the worker stops and checks."
+                  checked={!!q.allowUnsure} onChange={(v) => set('allowUnsure', v || undefined)} />
+              )}
             </>
           )}
           <div className="flex justify-end gap-2 pt-1">

@@ -8,6 +8,8 @@ import type { LookupValue, Question, TableColumn, TemplateSchema } from '../../l
 import { Button, Combobox, Input, Select, Textarea } from '../ui';
 import { useAuth } from '../../contexts/AuthContext';
 import { assetOptions, personOptions, useSharedMasterData } from '../../lib/masterData';
+import { CRITICAL_RISKS, type CriticalRiskAnswer } from '../../lib/criticalRisks';
+import { CriticalRiskIcon } from '../safety/CriticalRiskIcon';
 
 export type Answers = Record<string, unknown>;
 
@@ -160,6 +162,60 @@ const YN = [
   { v: 'yes', label: 'Yes', tone: 'border-emerald-600 bg-emerald-600 text-white' },
   { v: 'no', label: 'No', tone: 'border-red-600 bg-red-600 text-white' },
 ];
+// Unsure: safety yellow with Graphite text (yellow is never text on White).
+const YNU = [...YN, { v: 'unsure', label: 'Unsure', tone: 'border-graphite bg-warning text-graphite' }];
+
+// ---------------------------------------------------------------------------
+// Critical risks (Take 5): tick each one in the task, then "are the controls in place?"
+// ---------------------------------------------------------------------------
+function CriticalRisksInput({ value, onChange }: { value?: CriticalRiskAnswer; onChange: (v: CriticalRiskAnswer | undefined) => void }) {
+  const v = value ?? {};
+  const toggle = (code: string) => {
+    const n = { ...v };
+    if (n[code]) delete n[code]; else n[code] = 'in';
+    onChange(Object.keys(n).length ? n : undefined);
+  };
+  const ticked = CRITICAL_RISKS.filter((r) => v[r.code]);
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-2">
+        {CRITICAL_RISKS.map((r) => {
+          const on = !!v[r.code];
+          return (
+            <button key={r.code} type="button" aria-pressed={on} onClick={() => toggle(r.code)}
+              className={clsx('flex min-h-[64px] items-center gap-2 border-2 p-2 text-left transition-colors',
+                on ? 'border-graphite bg-graphite text-white' : 'border-steel-200 bg-white text-steel-900 hover:border-steel-400')}>
+              <CriticalRiskIcon code={r.code} className="h-11 w-11" />
+              <span className="min-w-0">
+                <span className={clsx('block text-[11px] font-bold tracking-wide', on ? 'text-steel-300' : 'text-steel-500')}>{r.code}</span>
+                <span className="block text-[13px] font-semibold leading-tight">{r.name}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {ticked.length > 0 && (
+        <div className="space-y-3 border-t-2 border-steel-200 pt-3">
+          {ticked.map((r) => (
+            <div key={r.code}>
+              <p className="mb-2 text-sm font-bold text-steel-900">{r.name}: are the critical controls in place?</p>
+              <Choice options={YNU} value={v[r.code] === 'in' ? undefined : v[r.code]} onChange={(x) => onChange({ ...v, [r.code]: x as CriticalRiskAnswer[string] })} />
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Likelihood × consequence: 1–4 Low, 5–9 Medium, 10–16 High, 20–25 Extreme. */
+export function riskRating(likelihood: unknown, consequence: unknown) {
+  const l = parseInt(String(likelihood ?? ''), 10);
+  const c = parseInt(String(consequence ?? ''), 10);
+  if (!l || !c) return null;
+  const n = l * c;
+  return n >= 20 ? 'Extreme' : n >= 10 ? 'High' : n >= 5 ? 'Medium' : 'Low';
+}
 
 // ---------------------------------------------------------------------------
 // Table (repeating rows): crew, plant, timesheet lines
@@ -202,7 +258,8 @@ function TableInput({ columns, value, onChange }: { columns: TableColumn[]; valu
 }
 
 export function isNegative(q: Question, v: unknown) {
-  return (q.type === 'pass_fail_na' && v === 'fail') || (q.type === 'yes_no' && v === 'no');
+  if (q.type === 'critical_risks') return !!v && typeof v === 'object' && Object.values(v as Record<string, unknown>).some((x) => x === 'no' || x === 'unsure');
+  return (q.type === 'pass_fail_na' && v === 'fail') || (q.type === 'yes_no' && (v === 'no' || v === 'unsure'));
 }
 
 export function validateAnswers(schema: TemplateSchema, answers: Answers) {
@@ -219,6 +276,9 @@ export function validateAnswers(schema: TemplateSchema, answers: Answers) {
         if (Number.isNaN(n)) errors[q.id] = 'Must be a number';
         else if (q.min !== undefined && n < q.min) errors[q.id] = `Minimum ${q.min}`;
         else if (q.max !== undefined && n > q.max) errors[q.id] = `Maximum ${q.max}`;
+      }
+      if (q.type === 'critical_risks' && v && typeof v === 'object' && Object.values(v as Record<string, unknown>).includes('in')) {
+        errors[q.id] = 'Answer the controls question for each risk you ticked';
       }
       if (q.photoOnFail && isNegative(q, v)) {
         const ph = answers[`${q.id}__photo`] as string[] | undefined;
@@ -264,7 +324,7 @@ export function QuestionInput({ q, answers, setAnswer, errors, negativeExtra }: 
   const options = q.lookupKey ? lookupOptions(q.lookupKey) : q.options ?? [];
 
   return (
-    <div className={clsx('rounded-xl border-2 bg-white p-4', err ? 'border-red-300' : 'border-steel-200', q.critical && isNegative(q, v) && 'border-red-500 bg-red-50/40')}>
+    <div className={clsx('rounded-xl border-2 bg-white p-4', err ? 'border-red-300' : 'border-steel-200', q.critical && isNegative(q, v) && (v === 'unsure' ? 'border-graphite' : 'border-red-500 bg-red-50/40'))}>
       <div className="mb-3 flex items-start justify-between gap-3">
         <label className="text-[15px] font-bold leading-snug text-steel-900" htmlFor={`q-${q.id}`}>
           {q.label || <span className="italic text-steel-500">Untitled question</span>}
@@ -275,7 +335,8 @@ export function QuestionInput({ q, answers, setAnswer, errors, negativeExtra }: 
       {q.helpText && <p className="-mt-2 mb-3 text-sm text-steel-500">{q.helpText}</p>}
 
       {q.type === 'pass_fail_na' && <Choice options={PFN} value={v as string} onChange={(x) => setAnswer(q.id, x)} />}
-      {q.type === 'yes_no' && <Choice options={YN} value={v as string} onChange={(x) => setAnswer(q.id, x)} />}
+      {q.type === 'yes_no' && <Choice options={q.allowUnsure ? YNU : YN} value={v as string} onChange={(x) => setAnswer(q.id, x)} />}
+      {q.type === 'critical_risks' && <CriticalRisksInput value={v as CriticalRiskAnswer} onChange={(x) => setAnswer(q.id, x)} />}
       {q.type === 'text' && (q.multiline
         ? <Textarea id={`q-${q.id}`} value={(v as string) ?? ''} onChange={(e) => setAnswer(q.id, e.target.value)} />
         : <Input id={`q-${q.id}`} value={(v as string) ?? ''} onChange={(e) => setAnswer(q.id, e.target.value)} />)}
@@ -316,14 +377,14 @@ export function QuestionInput({ q, answers, setAnswer, errors, negativeExtra }: 
           {errors[`${q.id}__photo`] && <p className="mt-1 text-xs font-semibold text-red-600">{errors[`${q.id}__photo`]}</p>}
         </div>
       )}
-      {negativeExtra && isNegative(q, v) && negativeExtra(q, answers, setAnswer)}
+      {negativeExtra && isNegative(q, v) && q.type !== 'critical_risks' && negativeExtra(q, answers, setAnswer)}
       {err && <p className="mt-2 text-xs font-bold uppercase text-red-600">{err}</p>}
     </div>
   );
 }
 
 /** Renders a template schema as a fillable, validated form. */
-export function FormRenderer({ schema, onSubmit, onSaveDraft, submitLabel = 'Submit', initialAnswers, busy, header, negativeExtra }: {
+export function FormRenderer({ schema, onSubmit, onSaveDraft, submitLabel = 'Submit', initialAnswers, busy, header, negativeExtra, onAnswersChange, notice, footer, submitVariant }: {
   negativeExtra?: (q: Question, answers: Answers, setAnswer: (id: string, v: unknown) => void) => React.ReactNode;
   schema: TemplateSchema;
   onSubmit?: (answers: Answers) => void;
@@ -334,14 +395,37 @@ export function FormRenderer({ schema, onSubmit, onSaveDraft, submitLabel = 'Sub
   busy?: boolean;
   /** rendered above the first section (e.g. project picker) */
   header?: React.ReactNode;
+  /** told about every change (e.g. to keep a copy for a linked form) */
+  onAnswersChange?: (answers: Answers) => void;
+  /** shown in the sticky progress bar while it applies (e.g. a Stop banner) */
+  notice?: (answers: Answers) => React.ReactNode;
+  /** shown just above the submit button (e.g. a save error with Retry, or "This is an incident") */
+  footer?: (answers: Answers) => React.ReactNode;
+  submitVariant?: 'primary' | 'accent';
 }) {
   const [answers, setAnswers] = useState<Answers>(initialAnswers ?? {});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitted, setSubmitted] = useState(false);
+  const qs = useMemo(() => schema.sections.flatMap((s) => s.questions), [schema]);
   const setAnswer = (id: string, v: unknown) => {
-    setAnswers((a) => ({ ...a, [id]: v }));
+    setAnswers((a) => {
+      const n = { ...a, [id]: v };
+      // Risk rating fills itself in from likelihood × consequence.
+      const q = qs.find((x) => x.id === id);
+      if (q?.fieldKey === 'likelihood' || q?.fieldKey === 'consequence') {
+        const like = qs.find((x) => x.fieldKey === 'likelihood');
+        const cons = qs.find((x) => x.fieldKey === 'consequence');
+        const rate = qs.find((x) => x.fieldKey === 'risk_rating');
+        const r = like && cons ? riskRating(n[like.id], n[cons.id]) : null;
+        if (rate && r) n[rate.id] = r;
+      }
+      return n;
+    });
     if (submitted) setErrors((e) => { const n = { ...e }; delete n[id]; return n; });
   };
+  const changed = useRef(onAnswersChange);
+  changed.current = onAnswersChange;
+  useEffect(() => { changed.current?.(answers); }, [answers]);
   const total = schema.sections.reduce((n, s) => n + s.questions.length, 0);
   const answered = schema.sections.flatMap((s) => s.questions).filter((q) => {
     const v = answers[q.id];
@@ -373,6 +457,7 @@ export function FormRenderer({ schema, onSubmit, onSaveDraft, submitLabel = 'Sub
         <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-steel-200">
           <div className="h-full rounded-full bg-brand-500 transition-all" style={{ width: `${total ? (answered / total) * 100 : 0}%` }} />
         </div>
+        {notice?.(answers)}
       </div>
       {header}
       {schema.sections.map((s, i) => (
@@ -391,8 +476,9 @@ export function FormRenderer({ schema, onSubmit, onSaveDraft, submitLabel = 'Sub
           {Object.keys(errors).length} item{Object.keys(errors).length > 1 ? 's need' : ' needs'} attention.
         </p>
       )}
+      {footer?.(answers)}
       <div className="flex flex-col gap-2 sm:flex-row-reverse">
-        <Button type="submit" size="lg" block loading={busy}>{submitLabel}</Button>
+        <Button type="submit" size="lg" block loading={busy} variant={submitVariant}>{submitLabel}</Button>
         {onSaveDraft && (
           <Button type="button" size="lg" variant="secondary" block disabled={busy} onClick={() => onSaveDraft(answers)}>Save draft</Button>
         )}

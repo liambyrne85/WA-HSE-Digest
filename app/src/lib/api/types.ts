@@ -4,7 +4,7 @@ import type {
   Action, ActionInput, ActionCloseInput, ActionStatus,
   PublicScaffoldResult, TagPrint,
   Scaffold, ScaffoldChecklist, ChecklistSection, ScaffoldDefect, ScaffoldInspection, ScaffoldInspectionInput, LicenceClass,
-  WorkflowModule, WorkflowPipeline, WorkflowRule, WorkflowTrigger, RecordApproval, RecordEvent, RecordRow,
+  WorkflowModule, WorkflowPipeline, WorkflowRule, WorkflowTrigger, RecordApproval, RecordEvent, RecordLink, RecordRow,
   AppModule, AccessProfile, CustomField, CustomEntity, ModuleLevels,
   AssetService, WellbeingCheckin, WellbeingCheckinInput, WellbeingResource, TeamWellbeingSummary, WellbeingPackImport, WellbeingSurveyInput, WellbeingSurveyResults, WellbeingPublic,
   DevCatalogue, DevEnrolment, DevEnrolmentEvent, DevPathwayAssignment, DevAssignResult, DevCourse, DevFocusArea, DevPathwayCourse,
@@ -16,6 +16,8 @@ export interface RecordInput {
   template_version_id: string;
   project_id: string | null;
   vehicle_id?: string | null;
+  /** new records only: the record this one was raised from */
+  linked_from_id?: string | null;
   answers: Record<string, unknown>;
   /** 'draft' or 'submitted' (the server picks the real submitted status); leaders editing an
    *  in-progress record pass its current status to keep it unchanged */
@@ -28,6 +30,8 @@ export interface RecordDetail {
   version: FormTemplateVersion;
   approvals: RecordApproval[];
   events: RecordEvent[];
+  /** records this one was raised from or led to */
+  links?: RecordLink[];
 }
 
 export interface Session {

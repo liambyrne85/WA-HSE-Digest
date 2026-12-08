@@ -1,3 +1,4 @@
+import { inFrame } from '../components/safety/SafetyShell';
 import { KeyRound, Mail, RotateCcw, UserPlus } from 'lucide-react';
 import { AppLockup, ContactLine, LEGAL_LINE } from '../components/layout/BrandMark';
 import { useState } from 'react';
@@ -13,6 +14,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
+  const [framed] = useState(inFrame);
   const [mode, setMode] = useState<'password' | 'magic' | 'reset' | 'signup'>('password');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -75,6 +77,11 @@ export default function LoginPage() {
                 : mode === 'signup' ? 'The first account created becomes the Leader. Anyone else should use the invitation they were sent; accounts created here wait for a Leader to activate them.'
                 : 'Use the email address your invitation was sent to.'}
             </p>
+            {framed && mode === 'password' && (
+              <p className="-mt-2 mb-4 border-l-4 border-hivis-500 bg-steel-50 px-3 py-2 text-sm text-steel-700">
+                Inside SharePoint, sign in with your password. An emailed link opens in a new browser tab instead of here.
+              </p>
+            )}
             <form onSubmit={submit} className="space-y-4">
               {mode === 'signup' && (
                 <Field label="Full name" htmlFor="fullname">
