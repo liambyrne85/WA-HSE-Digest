@@ -7,7 +7,7 @@ import { useOutbox } from '../../lib/offline/outbox';
 import { BrandLockup } from '../layout/BrandMark';
 
 /** True when the page sits inside another page (the SharePoint Safety page). */
-export const inFrame = () => { try { return window.self !== window.top; } catch { return true; } };
+export { inFrame } from '../../lib/sharepoint';
 
 const MENU = [
   { to: '/safety-tool', label: 'Safety home' },

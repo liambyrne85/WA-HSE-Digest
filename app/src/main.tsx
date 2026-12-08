@@ -28,13 +28,13 @@ const router = createRouter([
     ),
   },
 ], import.meta.env.VITE_MEMORY_ROUTER === '1'
-  // Demo / preview: a scanned tag opens …?s={token}, the intranet pages …?view=wellbeing-info or ?view=safety-tool (no server-side routes there)
+  // Demo / preview: a scanned tag opens …?s={token}, the intranet pages …?view=wellbeing-info, ?view=safety-tool or ?view=development-tool (no server-side routes there)
   ? { initialEntries: [(() => {
     try {
       const q = new URLSearchParams(window.location.search);
       const t = q.get('s');
       const view = q.get('view');
-      return t ? `/s/${t}` : view === 'wellbeing-info' ? '/wellbeing-info' : view === 'safety-tool' ? '/safety-tool' : '/';
+      return t ? `/s/${t}` : view === 'wellbeing-info' ? '/wellbeing-info' : view === 'safety-tool' ? '/safety-tool' : view === 'development-tool' ? '/development-tool' : '/';
     } catch { return '/'; }
   })()] }
   : { basename: import.meta.env.BASE_URL.replace(/\/$/, '') || '/' });

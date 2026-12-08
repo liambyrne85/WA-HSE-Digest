@@ -3,6 +3,7 @@ import { BookOpenCheck, Check, GraduationCap, Plus, Search } from 'lucide-react'
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { CourseMeta, EnrolmentCard, OpenCourse, ProgressBar, RequirementTag, Stat } from '../components/development/DevParts';
+import { GrowWithBcs, TrainingRequest } from '../components/development/GrowWithBcs';
 import { TrainingSwitch } from '../components/layout/TrainingSwitch';
 import { Badge, Button, EmptyState, ErrorBanner, Input, PageHeader, Select, Spinner, Tabs } from '../components/ui';
 import { useAuth } from '../contexts/AuthContext';
@@ -32,10 +33,12 @@ export async function loadDevData(meId: string): Promise<DevData> {
   return { cat, enrolments, people, targets, events };
 }
 
-/** People › Development: leadership pathways. Courses run on the provider's site; the app only links to them. */
-export default function DevelopmentPage() {
+/** People › Development: leadership pathways. Courses run on the provider's site; the app only links to them.
+ *  `tool` is the cut-down version that sits inside the SharePoint Leadership page (My Development and Browse only). */
+export default function DevelopmentPage({ tool = false }: { tool?: boolean }) {
   const { tab = 'my' } = useParams();
   const nav = useNavigate();
+  const base = tool ? '/development-tool' : '/development';
   const { profile, level } = useAuth();
   const meId = profile?.id ?? '';
   const { data, loading, error, reload } = useAsync(() => loadDevData(meId), [meId]);
@@ -44,8 +47,10 @@ export default function DevelopmentPage() {
 
   const lv = level('development');
   const team = teamOf(data.people.filter((p) => p.is_active !== false), meId);
-  const showTeam = lv >= 3 && team.length > 0;
-  const admin = lv >= 4;
+  const showTeam = !tool && lv >= 3 && team.length > 0;
+  const admin = !tool && lv >= 4;
+  // Training requests (licences, VOCs, tickets) are put in by supervisors on the intranet.
+  const supervisor = lv >= 3 || level('training') >= 3;
   const awaiting = (ids: string[]) => data.enrolments.filter((e) => e.status === 'submitted' && ids.includes(e.profile_id) && e.profile_id !== meId).length;
   const tabs: { key: DevTab; label: string; count?: number }[] = [
     { key: 'my', label: 'My Development' },
@@ -57,13 +62,17 @@ export default function DevelopmentPage() {
 
   return (
     <div>
-      <TrainingSwitch />
-      <PageHeader eyebrow="People" title="Development"
-        subtitle="Leadership pathways from Leading Hand to Superintendent. Courses are free to study online; the app links you to each one and keeps your record." />
-      <Tabs tabs={tabs} value={current} onChange={(k) => nav(k === 'my' ? '/development' : `/development/${k}`)} />
-      {current === 'my' && <MyTab data={data} meId={meId} canEnrol={lv >= 2} reload={reload} onBrowse={() => nav('/development/browse')} />}
+      {tool ? (
+        <h1 className="mb-4 font-display text-3xl uppercase leading-none text-steel-900">My development</h1>
+      ) : <>
+        <TrainingSwitch />
+        <PageHeader eyebrow="People" title="Development"
+          subtitle="Leadership pathways from Leading Hand to Superintendent. Courses are free to study online; the app links you to each one and keeps your record." />
+      </>}
+      <Tabs tabs={tabs} value={current} onChange={(k) => nav(k === 'my' ? base : `${base}/${k}`)} />
+      {current === 'my' && <MyTab data={data} meId={meId} canEnrol={lv >= 2} supervisor={supervisor} reload={reload} onBrowse={() => nav(`${base}/browse`)} />}
       {current === 'browse' && <BrowseTab data={data} meId={meId} canEnrol={lv >= 2} reload={reload} />}
-      {current === 'team' && <DevelopmentTeamTab data={data} meId={meId} scope="team" ids={team} reload={reload} />}
+      {current === 'team' && <div className="space-y-6"><TrainingRequest supervisor /><DevelopmentTeamTab data={data} meId={meId} scope="team" ids={team} reload={reload} /></div>}
       {current === 'all' && <DevelopmentTeamTab data={data} meId={meId} scope="all" ids={data.people.filter((p) => p.is_active !== false).map((p) => p.id)} reload={reload} />}
       {current === 'catalogue' && <DevelopmentCatalogueTab cat={data.cat} enrolments={data.enrolments} reload={reload} />}
     </div>
@@ -78,7 +87,7 @@ const GROUPS: { key: string; title: string; match: (e: DevEnrolment) => boolean 
   { key: 'completed', title: 'Completed', match: (e) => e.status === 'completed' },
 ];
 
-function MyTab({ data, meId, canEnrol, reload, onBrowse }: { data: DevData; meId: string; canEnrol: boolean; reload: () => void; onBrowse: () => void }) {
+function MyTab({ data, meId, canEnrol, supervisor, reload, onBrowse }: { data: DevData; meId: string; canEnrol: boolean; supervisor: boolean; reload: () => void; onBrowse: () => void }) {
   const mine = data.enrolments.filter((e) => e.profile_id === meId);
   const live = mine.filter((e) => e.status !== 'withdrawn');
   const tierId = targetTier(data.targets, mine, meId);
@@ -139,6 +148,8 @@ function MyTab({ data, meId, canEnrol, reload, onBrowse }: { data: DevData; meId
           <ul className="space-y-2">{withdrawn.map(card)}</ul>
         </details>
       )}
+      <TrainingRequest supervisor={supervisor} />
+      <GrowWithBcs />
     </div>
   );
 }
