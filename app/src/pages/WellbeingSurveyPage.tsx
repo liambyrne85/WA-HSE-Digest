@@ -63,7 +63,7 @@ function SupportLines() {
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-sm text-steel-700">The EAP and more services are on the <Link to="/wellbeing" className="font-semibold underline">Wellbeing page</Link>.</p>
+      <p className="mt-2 text-sm text-steel-700">MATES and more services are on the <Link to="/wellbeing" className="font-semibold underline">Wellbeing page</Link>.</p>
     </>
   );
 }
