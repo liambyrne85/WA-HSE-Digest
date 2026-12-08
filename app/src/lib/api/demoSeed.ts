@@ -654,8 +654,10 @@ export function buildDemoSeed(): DemoDb {
     wellbeingSurvey: buildSurveySeed(),
     dev: buildDevSeed(),
     wellbeingResources: [
-      res('wr-1', 'support', 'MATES in Mining', 'Free, confidential support for mining workers and their families, 24 hours a day. Talk to someone who knows the industry.', { phone: '1300 642 111', url: 'https://mates.org.au', sort_order: 1 }),
+      res('wr-1', 'support', 'MATES Helpline', 'Free, confidential and open 24 hours a day, 7 days a week. For construction and mining workers and their families. Calls are answered by counsellors who know the industry.', { phone: '1300 642 111', url: 'https://mates.org.au', sort_order: 1 }),
       res('wr-2', 'support', 'Emergency', 'If someone is in immediate danger, call 000.', { phone: '000', is_crisis: true, sort_order: 2 }),
+      res('wr-c', 'support', 'MATES in Construction', 'MATES for construction workers and their families.', { url: 'https://construction.mates.org.au/', sort_order: 4 }),
+      res('wr-m', 'support', 'MATES in Mining', 'MATES for mining workers and their families.', { url: 'https://mining.mates.org.au/', sort_order: 5 }),
       res('wr-3', 'support', 'Lifeline', 'Crisis support, 24 hours a day.', { phone: '13 11 14', url: 'https://www.lifeline.org.au', is_crisis: true, sort_order: 3 }),
       res('wr-4', 'pack', `Wellbeing pack – ${monthName(0)}`, 'Long rosters, hot nights and broken sleep add up. This month is about getting proper rest on swings and nights, and spotting when a mate is running on empty. Sample pack for the demo.', {
         month: monthStart(0),
@@ -670,7 +672,7 @@ export function buildDemoSeed(): DemoDb {
           videos: [
             { title: 'Sleeping well on night shift', source: 'Sleep Health Foundation', url: 'https://www.sleephealthfoundation.org.au', minutes: 6, topic: 'Sleep', captions: true, why: 'Practical set-up for sleeping in the day after nights.' },
             { title: 'How fatigue affects you at work', source: 'Healthdirect', url: 'https://www.healthdirect.gov.au', minutes: 4, topic: 'Fatigue', captions: true, why: 'Why 17 hours awake is like being over the limit.' },
-            { title: 'Looking out for a mate', source: 'MATES in Mining', url: 'https://mates.org.au', minutes: 8, topic: 'Mental health', captions: true, why: 'What to say when someone seems off, and where to point them.' },
+            { title: 'Looking out for a mate', source: 'MATES', url: 'https://mates.org.au', minutes: 8, topic: 'Mental health', captions: true, why: 'What to say when someone seems off, and where to point them.' },
             { title: 'Coming home from a swing', source: 'Head to Health', url: 'https://www.headtohealth.gov.au', minutes: 7, topic: 'FIFO life', captions: false, why: 'Settling back in at home without the first-day blow-up.' },
             { title: 'Small changes for better sleep', source: 'Beyond Blue', url: 'https://www.beyondblue.org.au', minutes: 5, topic: 'Sleep', captions: true, why: 'Caffeine, screens and alcohol: what actually makes a difference.' },
           ],
@@ -686,7 +688,7 @@ export function buildDemoSeed(): DemoDb {
         content: { mode: 'online', host: 'National Debt Helpline', minutes: 45, cost: 'Free', recording: false } }),
       res('wr-6', 'session', 'MATES General Awareness Training', 'One-hour session on spotting when a workmate is struggling and how to help.', {
         starts_at: at(16, '07:00'), location: 'Port Hedland site crib room', month: monthStart(0),
-        content: { mode: 'in_person', host: 'MATES in Mining', minutes: 60, cost: 'Free', region: 'Pilbara' } }),
+        content: { mode: 'in_person', host: 'MATES', minutes: 60, cost: 'Free', region: 'Pilbara' } }),
       res('wr-8', 'session', 'Dads and kids morning', 'Breakfast and a yarn for FIFO dads home on R&R. Bring the kids.', {
         starts_at: at(20, '09:00'), location: 'Community Centre, Joondalup WA', url: 'https://example.com/dads', month: monthStart(0),
         content: { mode: 'in_person', host: 'Local community group', minutes: 120, cost: 'Free', family_welcome: true, region: 'WA metro' } }),
