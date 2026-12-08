@@ -68,6 +68,7 @@ export const QUESTION_TYPE: Record<QuestionType, { label: string; hint: string }
   table: { label: 'Table (rows)', hint: 'Crew, plant, hours' },
   date: { label: 'Date', hint: 'Pick a day' },
   datetime: { label: 'Date & time', hint: 'Day and time' },
+  critical_risks: { label: 'Critical risks', hint: 'Tick BCS-CR-01 to 08, then check controls' },
 };
 
 export const MODULE_LABEL: Record<WorkflowModule, string> = {

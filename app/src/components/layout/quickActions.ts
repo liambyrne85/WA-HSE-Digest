@@ -23,14 +23,15 @@ export interface QuickAction {
 
 /** Every tile an Admin can put on Home. */
 export const TILES: QuickAction[] = [
+  { key: 'safety_tool', label: 'Safety', description: 'Take 5, report a hazard or an incident', to: '/safety-tool', icon: ShieldCheck, module: 'safety_event', min: 2 },
   { key: 'log_event', label: 'Report an incident or hazard', description: 'Or a CCV, inspection or Take 5', to: '/safety?new=1', icon: ShieldAlert, module: 'safety_event', min: 2, accent: true },
   { key: 'new_prestart', label: 'Start a pre-start', description: 'Plant, vehicle, ladder or electrical', to: '/prestart?new=1', icon: Wrench, module: 'plant_prestart', min: 2 },
   { key: 'raise_action', label: 'Raise an action', description: 'Assign a follow-up to someone', to: '/actions?new=1', icon: ListPlus, module: 'action', min: 2 },
-  { key: 'hazard', label: 'Report a hazard', description: 'Something that could hurt someone', to: '/hazards?new=1', icon: AlertTriangle, module: 'safety_event', min: 2 },
+  { key: 'hazard', label: 'Report a hazard', description: 'Something that could hurt someone', to: '/safety-tool/new/hazard', icon: AlertTriangle, module: 'safety_event', min: 2 },
   { key: 'checkin', label: 'Daily fatigue check', description: 'Under a minute, before you start work', to: '/wellbeing', icon: HeartPulse, module: 'wellbeing', min: 2, tone: 'coast' },
   { key: 'scaffolds', label: 'Scaffold register', description: 'Status, inspect, tag defects', to: '/scaffolds', icon: Construction, module: 'scaffold' },
   { key: 'prestart', label: 'Plant register', description: 'Pick an item and check it', to: '/plant', icon: Truck, module: 'plant_prestart', min: 2 },
-  { key: 'take5', label: 'Do a Take 5', description: 'Step-back risk check', to: '/risk?new=1', icon: ShieldCheck, module: 'risk_assessment', min: 2 },
+  { key: 'take5', label: 'Do a Take 5', description: 'Step-back risk check', to: '/safety-tool/new/take5', icon: ShieldCheck, module: 'risk_assessment', min: 2 },
   { key: 'new_dfr', label: 'Start a daily work log', description: 'Crew, tasks, plant and delays', to: '/dfr?new=1', icon: FileText, module: 'daily_field_report', min: 2 },
   { key: 'timesheet', label: 'Fill in a timesheet', description: 'Hours worked', to: '/timesheets?new=1', icon: Clock, module: 'timesheet', min: 2 },
   { key: 'leadership', label: 'Record field leadership', description: 'Toolbox talk, safety walk, CCV', to: '/leadership?new=1', icon: Target, module: 'field_leadership', min: 2 },

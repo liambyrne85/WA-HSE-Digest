@@ -66,8 +66,13 @@ export default function SafetyHubPage() {
     ].filter((l) => l.templates.length);
   }, [data, can]);
 
+  // Take 5, hazard and incident forms open in the linked Safety screens.
+  const start = (t: FormTemplate) => {
+    const k = t.draft_schema?.settings?.kind;
+    nav(k === 'take5' || k === 'hazard' || k === 'incident' ? `/safety-tool/new/${k}` : `/records/new?template=${t.id}`);
+  };
   const go = (l: Launch) => {
-    if (l.templates.length === 1) nav(`/records/new?template=${l.templates[0]!.id}`);
+    if (l.templates.length === 1) start(l.templates[0]!);
     else setPicking(l);
   };
 
@@ -229,7 +234,7 @@ export default function SafetyHubPage() {
         <p className="mb-3 text-sm text-steel-600">{picking?.key === 'ccv' ? 'Choose the critical risk you are verifying:' : 'Choose a form:'}</p>
         <div className="space-y-2">
           {picking?.templates.map((t) => (
-            <button key={t.id} onClick={() => nav(`/records/new?template=${t.id}`)}
+            <button key={t.id} onClick={() => start(t)}
               className="flex min-h-[56px] w-full items-center justify-between gap-3 border-2 border-steel-200 bg-white px-4 py-2 text-left hover:border-steel-900">
               <span>
                 <span className="block font-bold">{t.name}</span>

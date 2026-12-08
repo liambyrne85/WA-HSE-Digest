@@ -192,7 +192,9 @@ export interface LookupValue {
 // ---- Dynamic forms --------------------------------------------------------
 export type QuestionType =
   | 'pass_fail_na' | 'yes_no' | 'text' | 'number' | 'dropdown' | 'photo' | 'signature' | 'table' | 'date' | 'datetime'
-  | 'person' | 'asset';
+  | 'person' | 'asset'
+  /** Take 5: tick the critical risks in the task, then answer "are the controls in place?" for each */
+  | 'critical_risks';
 
 export interface TableColumn {
   id: string;
@@ -218,6 +220,8 @@ export interface Question {
   multiline?: boolean;
   /** pass_fail_na / yes_no: require a photo when answer is Fail / No */
   photoOnFail?: boolean;
+  /** yes_no: offer Unsure as well (counts like No: stop and check) */
+  allowUnsure?: boolean;
   /** a Fail on this question is a critical defect (feeds workflow rules) */
   critical?: boolean;
   /** table: the columns each row has */
@@ -396,9 +400,21 @@ export interface RecordRow {
   record_date: string | null;
   vehicle_id: string | null;
   archived_at?: string | null;
+  /** the record this one was raised from (a Take 5 that raised a hazard, a hazard that became an incident) */
+  linked_from_id?: string | null;
+  linked_from_reference?: string | null;
 }
 
-export type FormKind = 'incident' | 'hazard' | 'ccv' | 'inspection' | 'prestart' | 'worklog';
+/** A link between two records, either way round. */
+export interface RecordLink {
+  from_id: string;
+  to_id: string;
+  from_reference: string | null;
+  to_reference: string | null;
+  created_at: string;
+}
+
+export type FormKind = 'take5' | 'incident' | 'hazard' | 'ccv' | 'inspection' | 'prestart' | 'worklog';
 export type AssetCategory = 'mobile_plant' | 'vehicle' | 'ladder' | 'electrical';
 export interface ComplianceItem {
   /** registration, service, inspection, test_tag, rcd_test, … */

@@ -71,6 +71,16 @@ export default function RecordDetailPage() {
           <p className="text-xs font-bold uppercase tracking-widest text-brand-600">{MODULE_LABEL[r.module]} · <span className="font-mono">{r.reference}</span></p>
           <h1 className="text-3xl font-bold uppercase leading-tight">{r.title}</h1>
           <div className="mt-2 flex flex-wrap items-center gap-2"><StatusBadge status={r.status} statuses={statuses} /><RecordChips r={r} /></div>
+          {(data.links ?? []).length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold">
+              {(data.links ?? []).map((l) => (l.to_id === r.id
+                ? <Link key={l.from_id} to={`/records/${l.from_id}`} className="underline underline-offset-2">Raised from {l.from_reference}</Link>
+                : <Link key={l.to_id} to={`/records/${l.to_id}`} className="underline underline-offset-2">Led to {l.to_reference}</Link>))}
+            </div>
+          )}
+          {!(data.links ?? []).some((l) => l.to_id === r.id) && r.linked_from_reference && (
+            <p className="mt-2 text-sm font-semibold">Raised from {r.linked_from_reference}</p>
+          )}
         </div>
       </div>
 

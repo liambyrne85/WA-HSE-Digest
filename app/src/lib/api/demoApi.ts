@@ -3,7 +3,7 @@ import { buildDemoSeed, seedLevel, type DemoDb } from './demoSeed';
 import { buildDevSeed } from './devDemoSeed';
 import { buildSurveySeed } from './wellbeingDemoSeed';
 import { fatigueResult, monthStart } from '../wellbeing';
-import { computeSummary, MODULE_PREFIX, nextStatus, recordDateFor, resolveSubmitStatus, ruleRecord } from '../recordsLogic';
+import { computeSummary, MODULE_PREFIX, SAFETY_REF_PREFIX, nextStatus, recordDateFor, resolveSubmitStatus, ruleRecord } from '../recordsLogic';
 import { addDays, formatDate, perthToday } from '../labels';
 import { bestScaffoldLicence, checklistItems, failedCount, inspectionProblem, licenceRank, liveStatus, nextDueFor } from '../scaffoldLogic';
 import type {
@@ -399,12 +399,14 @@ export function createDemoApi(): Api {
         record, version,
         approvals: db.approvals.filter((a) => a.submission_id === id).sort((a, b) => a.step - b.step),
         events: db.events.filter((e) => e.submission_id === id).sort((a, b) => a.created_at.localeCompare(b.created_at)),
+        links: (db.recordLinks ?? []).filter((l) => (l.from_id === id || l.to_id === id)
+          && [l.from_id, l.to_id].every((x) => { const r = db.records.find((y) => y.id === x); return !!r && canSee(r); })),
       });
     },
     async getTemplateVersion(id: string) {
       return delay(db.versions.find((v) => v.id === id) ?? null);
     },
-    async saveRecord(input: { id: string; template_version_id: string; project_id: string | null; vehicle_id?: string | null; answers: Record<string, unknown>; status: string; isNew: boolean }) {
+    async saveRecord(input: { id: string; template_version_id: string; project_id: string | null; vehicle_id?: string | null; linked_from_id?: string | null; answers: Record<string, unknown>; status: string; isNew: boolean }) {
       const m = requireMe();
       const version = db.versions.find((v) => v.id === input.template_version_id);
       if (!version) throw new Error('Template version not found');
@@ -437,13 +439,27 @@ export function createDemoApi(): Api {
           record_date: recordDateFor(summary, submitted_at, prev.created_at, perthDay) };
         db.records = db.records.map((r) => (r.id === row.id ? row : r));
       } else {
-        const n = (db.counters[module] ?? 0) + 1;
-        db.counters[module] = n;
-        row = { id: input.id, template_version_id: version.id, module, reference: `${MODULE_PREFIX[module]}-${String(n).padStart(5, '0')}`,
+        const prefix = SAFETY_REF_PREFIX[String(version.schema.settings?.kind ?? '')];
+        let reference: string;
+        if (prefix) {
+          const key = `${prefix}-${perthDay(new Date()).replace(/-/g, '')}`;
+          const dn = (db.dailyCounters?.[key] ?? 0) + 1;
+          db.dailyCounters = { ...(db.dailyCounters ?? {}), [key]: dn };
+          reference = `${key}-${String(dn).padStart(3, '0')}`;
+        } else {
+          const n = (db.counters[module] ?? 0) + 1;
+          db.counters[module] = n;
+          reference = `${MODULE_PREFIX[module]}-${String(n).padStart(5, '0')}`;
+        }
+        // A link to the record this was raised from: only one this person can see, and never itself.
+        const from = input.linked_from_id ? db.records.find((r) => r.id === input.linked_from_id && r.id !== input.id && canSee(r)) : undefined;
+        row = { id: input.id, template_version_id: version.id, module, reference,
+          linked_from_id: from?.id ?? null, linked_from_reference: from?.reference ?? null,
           title: version.name, project_id: input.project_id, organization_id: m.organization_id, submitted_by: m.id, status,
           answers: input.answers, summary, submitted_at, created_at: nowIso(), updated_at: nowIso(), last_status_change_at: nowIso(),
           vehicle_id: vehicleId, record_date: recordDateFor(summary, submitted_at, nowIso(), perthDay) };
         db.records.push(row);
+        if (from) db.recordLinks = [...(db.recordLinks ?? []), { from_id: from.id, to_id: row.id, from_reference: from.reference, to_reference: row.reference, created_at: nowIso() }];
       }
       afterWrite(row, prev);
       // A submitted pre-start with a failed critical item tags its vehicle out of service.
