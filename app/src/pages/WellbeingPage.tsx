@@ -385,7 +385,7 @@ export default function WellbeingPage() {
                   'Notice changes: quieter than usual, short-tempered, tired, or not themselves.',
                   'Long rosters and time away from home add up. Ask how things are at home.',
                   'An amber or red fatigue check is a conversation, not a mark against them. Agree on controls and thank them for being honest.',
-                  'Point them to the Get help guide, the EAP or Lifeline. You do not need to have the answers.',
+                  'Point them to the Get help guide, MATES or Lifeline. You do not need to have the answers.',
                   'If someone is in danger, call 000.',
                 ].map((t) => <li key={t} className="flex gap-2"><MessageCircle className="mt-0.5 h-4 w-4 shrink-0 text-coast-teal" />{t}</li>)}
               </ul>

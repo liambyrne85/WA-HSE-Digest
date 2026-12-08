@@ -644,7 +644,7 @@ export function buildDemoSeed(): DemoDb {
     wellbeingSurvey: buildSurveySeed(),
     dev: buildDevSeed(),
     wellbeingResources: [
-      res('wr-1', 'support', 'MATES in Construction', 'Free, confidential support for construction workers and their families, 24 hours a day. Talk to someone who knows the industry.', { phone: '1300 642 111', url: 'https://mates.org.au', sort_order: 1 }),
+      res('wr-1', 'support', 'MATES in Construction and MATES in Mining', 'Free, confidential support for construction and mining workers and their families, 24 hours a day. Talk to someone who knows the industry.', { phone: '1300 642 111', url: 'https://mates.org.au', sort_order: 1 }),
       res('wr-2', 'support', 'Emergency', 'If someone is in immediate danger, call 000.', { phone: '000', is_crisis: true, sort_order: 2 }),
       res('wr-3', 'support', 'Lifeline', 'Crisis support, 24 hours a day.', { phone: '13 11 14', url: 'https://www.lifeline.org.au', is_crisis: true, sort_order: 3 }),
       res('wr-4', 'pack', `Wellbeing pack – ${monthName(0)}`, 'Long rosters, hot nights and broken sleep add up. This month is about getting proper rest on swings and nights, and spotting when a mate is running on empty. Sample pack for the demo.', {
