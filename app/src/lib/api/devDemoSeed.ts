@@ -76,7 +76,7 @@ export function buildDevSeed(): DevDemoDb {
     return a;
   };
 
-  // Mia Thompson (Supervisor): Leading Hand done, now on the Supervisor pathway.
+  // Mia Thompson (Supervisor): Leading Hand done, now on the Site Supervisor pathway.
   coreOf('LEADING_HAND').forEach((cid, i) => enrol({ who: 'u-sup', courseId: cid, by: 'u-pm', tier: 'LEADING_HAND', status: 'completed',
     createdAt: -110, startedAt: -105 + i * 5, submittedAt: -100 + i * 6, completedAt: -98 + i * 6, verifier: 'u-pm' }));
   const miaSup = assignPathway('u-sup', 'SUPERVISOR', 'u-pm', -30, 120, 'Work through these before the next shutdown. Start with the diploma.');
