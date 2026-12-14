@@ -1,6 +1,7 @@
 import { clsx } from 'clsx';
 import { BadgeCheck, GraduationCap, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { TrainingRequest } from '../components/development/GrowWithBcs';
 import { TrainingSwitch } from '../components/layout/TrainingSwitch';
 import { Avatar, Badge, Button, Checkbox, Combobox, EmptyState, ErrorBanner, Field, Input, Modal, PageHeader, Select, Spinner } from '../components/ui';
 import { useAuth } from '../contexts/AuthContext';
@@ -109,6 +110,7 @@ export default function TrainingPage() {
       <TrainingSwitch />
       <PageHeader eyebrow="People" title={title} subtitle={subtitle}
         actions={<Button icon={<Plus className="h-5 w-5" />} onClick={() => setEditing({ profile_id: scope === 'me' ? profile!.id : undefined })}>Add ticket</Button>} />
+      {scope !== 'crew' && <div className="mb-4"><TrainingRequest supervisor={scope !== 'me'} /></div>}
       <div className="mb-4 grid grid-cols-3 gap-2">
         {([['valid', 'Valid', 'bg-emerald-600'], ['soon', 'Expiring soon', 'bg-amber-400'], ['expired', 'Expired', 'bg-red-600']] as const).map(([k, l, c]) => (
           <button key={k} type="button" onClick={() => setFilter(filter === k ? 'all' : k)} aria-pressed={filter === k}

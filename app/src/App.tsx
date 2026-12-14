@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Navigate, Route, Routes, useMatch, useNavigate } from 'react-router-dom';
 import PublicScaffoldPage, { AFTER_LOGIN_KEY } from './pages/PublicScaffoldPage';
 import WellbeingInfoPage from './pages/WellbeingInfoPage';
+import { DevelopmentShell } from './components/development/DevelopmentShell';
 import { SafetyShell } from './components/safety/SafetyShell';
 import SafetyHomePage from './pages/safety/SafetyHomePage';
 import SafetyFormPage from './pages/safety/SafetyFormPage';
@@ -76,6 +77,7 @@ export default function App() {
   const qr = useMatch('/s/:token');
   const wellbeingInfo = useMatch('/wellbeing-info');
   const safetyTool = useMatch('/safety-tool/*');
+  const devTool = useMatch('/development-tool/*');
   const nav = useNavigate();
   // Back to the scaffold page a QR code opened, after signing in.
   useEffect(() => {
@@ -119,6 +121,19 @@ export default function App() {
           <Route path="*" element={<Navigate to="/safety-tool" replace />} />
         </Routes>
       </SafetyShell>
+    );
+  }
+
+  // My Development: the cut-down version that sits inside the SharePoint Leadership page.
+  if (devTool) {
+    return (
+      <DevelopmentShell>
+        <Routes>
+          <Route path="/development-tool" element={<RequireModule module="development"><DevelopmentPage tool /></RequireModule>} />
+          <Route path="/development-tool/:tab" element={<RequireModule module="development"><DevelopmentPage tool /></RequireModule>} />
+          <Route path="*" element={<Navigate to="/development-tool" replace />} />
+        </Routes>
+      </DevelopmentShell>
     );
   }
 
