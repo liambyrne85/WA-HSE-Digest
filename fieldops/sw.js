@@ -1,7 +1,7 @@
 // App-shell service worker: the app opens with no coverage. Pages: network first,
 // falling back to the cached app. Built files (hashed names) and fonts: cache first.
 // Data (Supabase) is not cached here — the app keeps its own offline copy.
-const CACHE = 'fieldops-shell-v1';
+const CACHE = 'fieldops-shell-v2';
 const SCOPE = new URL(self.registration.scope).pathname;
 
 self.addEventListener('install', (event) => {
