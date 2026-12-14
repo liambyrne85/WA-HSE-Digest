@@ -67,3 +67,10 @@ Supervisors and the Director of Corporate Services can then add and update reque
 
 - Sign-in inside the SharePoint frame is the same as for the Safety tool. On iPhone, the SharePoint app can block it. If someone has to sign in every time, open the Leadership page in Safari or Chrome.
 - The app does not read or write the Training requests list. A request does not show in the app, and an approved request does not add a ticket or course. Approved licences are recorded in the app under Tickets & licences as now.
+
+## Putting the app on a phone
+
+Scan `docs/app-qr-code.png` (it opens https://liambyrne85.github.io/WA-HSE-Digest/fieldops/), then:
+
+- **iPhone:** in Safari, tap Share, then Add to Home Screen.
+- **Android:** in Chrome, tap the ⋮ menu, then Install app.
