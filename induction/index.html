@@ -226,7 +226,7 @@ function modRow(m){
   const st = modState(m.id), held = isHeld(m.id);
   const open = !!(S.details && S.details.confirmed !== false) && (st.passed || m === nextMod());
   const best = st.attempts.length ? Math.max(...st.attempts.map(a=>a.score)) : null;
-  const status = st.passed ? `Passed ${best}/5` : held ? 'Talk it through with your leader' : st.attempts.length ? `1 go used, best ${best}/5` : `${m.minutes} min`;
+  const status = st.passed ? `Passed ${best}/5` : held ? 'Talk it through with your leader' : st.unlocked ? `Another go is open, best so far ${best}/5` : st.attempts.length ? `1 go used, best ${best}/5` : `${m.minutes} min`;
   return `<li class="mod ${st.passed?'done':''} ${open?'':'lock'} ${held?'held':''}">
     <span class="n">${st.passed ? '✓' : esc(m.id)}</span>
     <span class="tx"><b>${esc(m.label)}: ${esc(m.title)}</b><span>${esc(status)}</span></span>
