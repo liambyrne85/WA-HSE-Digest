@@ -217,7 +217,7 @@ function home(){
   </div></section>
   <section class="band"><div class="wrap">
     <h2>The modules</h2>
-    ${!db ? `<div class="notice">${synced === null ? '' : 'This copy can\'t send your results to BCS, so your progress is kept on this device only. When you finish, copy your completion record and send it to your BCS lead.'}</div>` : `<div class="notice">Your details, quiz scores and declaration are your BCS induction record. BCS keeps it for seven years after you leave. Only you and BCS can see it. Your progress saves as you go, so you can stop and come back to this link.</div>`}
+    ${dbState === 'retry' ? `<div class="notice">Your phone can't reach BCS right now. Your progress is kept on this phone and will send when you're back online.</div>` : `<div class="notice">Your details, quiz scores and declaration are your BCS induction record. BCS keeps it for seven years after you leave. Only you and BCS can see it. Your progress saves as you go, so you can stop and come back to this link.</div>`}
     <ol class="mods">${mods.map((m,i) => modRow(m,i)).join('')}</ol>
   </div></section>`;
   bindHome();
