@@ -245,7 +245,7 @@ function home(){
   <section class="hero"><div class="wrap grid2">
     <div>
       <h1>${n.online ? 'Your BCS induction' : 'Your BCS inductions'}</h1>
-      <p class="lead">${finished() && d ? 'You\'re all done. You can go back over any of it here.' : `${mods.length} short ${mods.length === 1 ? 'module' : 'modules'}, about ${left} minutes ${done ? 'to go' : 'all up'}. Read along or press Listen on each screen, then answer a short quiz.`}</p>
+      <p class="lead">${finished() && d ? 'You\'re all done. You can go back over any of it here.' : `${mods.length} short ${mods.length === 1 ? 'module' : 'modules'}, about ${left} minutes ${done ? 'to go' : 'all up'}. Each screen is read out to you, so turn your sound up or read along. Then answer a short quiz.`}</p>
       ${n.online ? `<p>Most modules need at least four of five right. The critical risk modules need all five. You get two goes at each quiz. If you miss twice, your leader talks it through with you before your next go.</p>` : ''}
       ${d ? `<div class="bar" aria-label="Progress"><i style="width:${Math.round(done/Math.max(1,mods.length)*100)}%"></i></div><p>${done} of ${mods.length} passed${S.declaration ? ', declaration signed' : ''}.</p>` : ''}
       ${d && !finished() ? `<button class="btn" id="go">${nm ? (done ? 'Continue: ' : 'Start: ') + esc(nm.kind ? nm.title : nm.label) : 'Sign your declaration'}</button>` : ''}
@@ -332,7 +332,7 @@ function renderMod(){
     <div class="mtop"><button class="link" id="back">← All modules</button><span class="crumb">${m.kind ? '' : esc(m.label) + ': '}${esc(m.title)}</span>
       <div class="dots">${m.slides.map((_,k)=>`<button aria-label="Screen ${k+1}" class="${k===view.i?'on':''}" data-k="${k}"></button>`).join('')}</div></div>
     ${slideHtml(m, s)}
-    ${s.say && s.say.length ? `<div class="say"><div class="hd"><b>What the narrator says</b>${tts ? `<button class="btn sm alt" id="listen">Listen</button>` : ''}</div>${s.say.map(p=>`<p>${esc(p)}</p>`).join('')}</div>` : ''}
+    ${s.say && s.say.length ? `<div class="say"><div class="hd"><b>What the narrator says</b>${tts ? `<button class="btn sm alt" id="again">Play again</button><button class="btn sm alt" id="listen"></button>` : ''}</div>${s.say.map(p=>`<p>${esc(p)}</p>`).join('')}</div>` : ''}
     <div class="nav"><button class="btn alt" id="prev" ${view.i?'':'disabled'}>Back</button>
       <button class="btn" id="next">${last ? (modState(m.id).passed ? 'Retake the quiz' : 'Go to the quiz') : 'Next'}</button></div>
   </div>`;
@@ -342,7 +342,12 @@ function renderMod(){
   app.querySelectorAll('.dots button').forEach(b => b.onclick = () => openMod(m.id, +b.dataset.k));
   app.querySelectorAll('[data-rev]').forEach(b => b.onclick = () => { b.classList.toggle('open'); b.setAttribute('aria-expanded', b.classList.contains('open')); b.querySelector('.rv').classList.toggle('hidden'); const t=b.querySelector('.tap'); if(t) t.classList.toggle('hidden'); });
   const ls = document.getElementById('listen');
-  if(ls) ls.onclick = () => talk(s.say.join('\n'), ls);
+  if(ls){
+    talkBtn();
+    ls.onclick = () => { setNarr(!narrOn()); talkBtn(); narrOn() ? talk(s.say) : stopTalk(); };
+    document.getElementById('again').onclick = () => talk(s.say);
+    if(narrOn()) talk(s.say);
+  }
 }
 function slideHtml(m, s){
   const T = s.title ? `<h2>${esc(s.title)}</h2>` : '';
@@ -351,7 +356,7 @@ function slideHtml(m, s){
     case 'title': return `<div class="slide dark"><div class="titleS">${s.icon ? ic(s.icon) : `<img src="${I.logoRev}" alt="" style="width:120px">`}<div>
       <div class="lab">${esc(m.label)}${m.kind ? '' : m.label.startsWith('Module') ? ' of 8' : ' of N4, New to the industry'}</div>
       <div class="big">${esc(m.title)}</div>
-      <p class="sub">About ${m.minutes} minutes. Read along or press Listen, then answer ${total(m) === 5 ? 'five' : 'ten'} questions. ${esc(passRule(m))}</p></div></div></div>`;
+      <p class="sub">About ${m.minutes} minutes. Turn your sound up or read along, then answer ${total(m) === 5 ? 'five' : 'ten'} questions. ${esc(passRule(m))}</p></div></div></div>`;
     case 'bullets': return `<div class="slide">${T}${s.icon ? `<div style="display:flex;gap:24px;align-items:center;flex-wrap:wrap"><ul class="b" style="flex:1 1 300px">${s.items.map(i=>`<li>${item(i)}</li>`).join('')}</ul><div style="text-align:center">${ic(s.icon)}<div class="small">${esc(s.icon_caption||'')}</div></div></div>` : `<ul class="b">${s.items.map(i=>`<li>${item(i)}</li>`).join('')}</ul>`}</div>`;
     case 'statement': return `<div class="slide dark"><div class="lab">${esc(s.label||'')}</div><div class="big">${esc(s.text).replace(/\n/g,'<br>')}</div><p class="sub">${esc(s.sub||'')}</p></div>`;
     case 'steps': return `<div class="slide">${T}<p class="small">Tap each step to see more.</p><ol class="steps">${s.items.map(i=>`<li><button data-rev aria-expanded="false"><span><b>${esc(i[0])}</b><span class="rv hidden">${esc(i[1])}</span></span></button></li>`).join('')}</ol></div>`;
@@ -366,17 +371,26 @@ function slideHtml(m, s){
   }
   return `<div class="slide">${T}</div>`;
 }
-function talk(text, btn){
+/* Each screen reads itself out when it opens. The choice to turn it off is kept on this phone. */
+let talkRun = 0;
+const narrOn = () => { try{ return localStorage.getItem('bcs-narration') !== 'off'; }catch(e){ return true; } };
+function setNarr(on){ try{ localStorage.setItem('bcs-narration', on ? 'on' : 'off'); }catch(e){} }
+function talkBtn(){ const b = document.getElementById('listen'); if(b){ b.textContent = narrOn() ? 'Turn narration off' : 'Turn narration on'; b.setAttribute('aria-pressed', narrOn()); } }
+function talk(lines){
   if(!tts) return;
-  if(btn.dataset.on){ tts.cancel(); return; }
-  tts.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  const v = tts.getVoices(); u.voice = v.find(x => x.lang === 'en-AU') || v.find(x => /^en/.test(x.lang)) || null; u.lang = 'en-AU'; u.rate = 0.98;
-  btn.dataset.on = '1'; btn.textContent = 'Stop';
-  u.onend = u.onerror = () => { if(btn.isConnected){ delete btn.dataset.on; btn.textContent = 'Listen'; } };
-  tts.speak(u);
+  stopTalk();
+  const run = talkRun, v = tts.getVoices(), voice = v.find(x => /^en[-_]AU/i.test(x.lang)) || v.find(x => /^en/i.test(x.lang)) || null;
+  // one sentence at a time: some phones cut long passages off part way
+  const parts = lines.flatMap(l => l.match(/[^.!?]+(?:[.!?]+(?=\s|$)|[.!?]+(?=\S)[^.!?]*)*[.!?]*/g) || [l]).map(x => x.trim()).filter(Boolean);
+  let started = false;
+  const go = () => parts.forEach(t => { const u = new SpeechSynthesisUtterance(t); if(voice) u.voice = voice; u.lang = 'en-AU'; u.rate = 0.98; u.onstart = () => { started = true; }; tts.speak(u); });
+  go();
+  // some phones drop speech that follows straight after a stop, so try once more
+  setTimeout(() => { if(run === talkRun && !started && !tts.speaking){ tts.cancel(); go(); } }, 900);
 }
-function stopTalk(){ try{ tts && tts.cancel(); }catch(e){} }
+function stopTalk(){ talkRun++; try{ tts && tts.cancel(); }catch(e){} }
+document.addEventListener('visibilitychange', () => { if(document.hidden) stopTalk(); });
+window.addEventListener('pagehide', stopTalk);
 
 /* ---------- quiz ---------- */
 function quiz(id){
